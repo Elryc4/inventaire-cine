@@ -163,7 +163,7 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 'use strict';
 /* ====== Inventaire Ciné ======
    Pour publier une nouvelle version : changer APP_VERSION ici, CACHE dans sw.js et version.json (même numéro). */
-const APP_VERSION = '1.0.10';
+const APP_VERSION = '1.0.11';
 const LOCK_MS = 20000, RENEW_MS = 8000, POLL_MS = 20000, UPD_MS = 12 * 3600 * 1000;
 const LS = 'invc_';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -262,8 +262,14 @@ const FX = (() => {
     cv.hidden = false; if (!mine) cv.style.opacity = 1;
     fit();
   }
+  // le canevas couvre exactement la partie visible de l'écran (zone visible de Safari, clavier ouvert ou non)
+  const vv = () => window.visualViewport;
+  const toView = p => { const v = vv(); return v ? {x: p.x - v.offsetLeft, y: p.y - v.offsetTop} : p; };
+  let offX = 0, offY = 0;
   function fit() {
-    const w = document.documentElement.clientWidth || innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1);
+    const v = vv(), w = Math.round(v ? v.width : document.documentElement.clientWidth || innerWidth), h = Math.round(v ? v.height : innerHeight), d = Math.min(2, devicePixelRatio || 1);
+    const ox = v ? v.offsetLeft : 0, oy = v ? v.offsetTop : 0;
+    if (ox !== offX || oy !== offY) { offX = ox; offY = oy; cv.style.transform = `translate(${ox}px,${oy}px)`; }
     if (w === W && h === H && d === dpr) return;
     W = w; H = h; dpr = d;
     cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -319,28 +325,33 @@ const FX = (() => {
   function startMine() { mine = {t: 0, spawn: 0}; }
   function goldSurface(x, lvl, t) { return H - lvl + Math.sin(x * .022 + t * 1.6) * 9 + Math.sin(x * .057 - t * 2.4) * 5; }
   function drawMine(dt) {
-    const m = mine; m.t += dt; const t = m.t, END = 5.8;
+    const m = mine; m.t += dt; const t = m.t, END = 6.8;
     if (t > END) { mine = null; cv.style.opacity = 1; return; }
     cv.style.opacity = t > END - .8 ? clamp((END - t) / .8) : 1;
     // pluie de plus en plus forte, sur toute la largeur
-    if (t < 4.2) {
-      m.spawn += dt * (40 + 160 * clamp(t / 1.5));
-      while (m.spawn >= 1) { m.spawn--; coin(Math.random() * W, rnd(-90, -30), rnd(-40, 40), rnd(200, 420), rnd(11, 18), 0); }
+    if (t < 5.2) {
+      m.spawn += dt * (60 + 340 * clamp(t / 1.4));
+      while (m.spawn >= 1) { m.spawn--; coin(Math.random() * W, rnd(-120, -24), rnd(-40, 40), rnd(250, 480), rnd(11, 18), 0); }
     }
-    return easeInOut(clamp((t - .7) / 3.5)) * (H + 60);
+    // l'or ne monte qu'après une bonne seconde de pluie, doucement au début
+    const k = clamp((t - 1.6) / 3.8);
+    return (k * k * (3 - 2 * k)) * (H + 70);
   }
+  const EDGE = Array.from({length: 34}, () => ({x: Math.random(), dy: rnd(-6, 8), r: rnd(11, 16), rot: rnd(-.6, .6), ph: Math.random() * 6.3}));
   function drawGold(lvl, t) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.beginPath(); ctx.moveTo(0, H + 2);
-    for (let x = 0; x <= W + 12; x += 12) ctx.lineTo(x, goldSurface(x, lvl, t));
+    for (let x = 0; x <= W + 12; x += 12) ctx.lineTo(x, goldSurface(x, lvl, t) + 6);
     ctx.lineTo(W, H + 2); ctx.closePath();
     ctx.fillStyle = goldPat; ctx.fill();
     const g = ctx.createLinearGradient(0, H - lvl - 10, 0, H); g.addColorStop(0, 'rgba(255,230,150,.28)'); g.addColorStop(.25, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(60,35,5,.35)');
     ctx.fillStyle = g; ctx.fill();
-    for (let x = -6, i = 0; x < W + 20; x += 20, i++) {
-      const y = goldSurface(x, lvl, t);
-      ctx.setTransform(dpr * Math.max(.35, Math.abs(Math.cos(i * 1.7 + t * .8))), 0, 0, dpr, dpr * x, dpr * (y + 2 + (i % 3) * 3));
-      ctx.drawImage(coinImg, -12, -12, 24, 24);
+    // bord du tas : trois rangées de pièces posées en vrac, pour qu'on ne voie pas de ligne nette
+    for (let row = 2; row >= 0; row--) for (let i = 0; i < EDGE.length; i++) {
+      const e = EDGE[i], x = (e.x + row * .33) % 1 * (W + 30) - 15, y = goldSurface(x, lvl, t) - row * 9 + e.dy, r = e.r - row;
+      const c = Math.cos(e.rot), sn = Math.sin(e.rot), kk = Math.max(.35, Math.abs(Math.cos(e.ph + row + t * .6)));
+      ctx.setTransform(dpr * c * kk, dpr * sn * kk, -dpr * sn, dpr * c, dpr * x, dpr * y);
+      ctx.drawImage(coinImg, -r, -r, r * 2, r * 2);
     }
     for (let i = 0; i < 12; i++) { const x = (i * 97.3 + t * 14) % W, tw = Math.max(0, Math.sin(t * 6 + i * 2.1)); star(x, goldSurface(x, lvl, t) + 14 + (i % 4) * 34, 3 + 8 * tw, tw); }
   }
@@ -373,19 +384,19 @@ const FX = (() => {
   function play(amount, origin) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     setup();
-    const a = Number(amount) || 0, o = origin || {x: W / 2, y: H * .7};
+    const a = Number(amount) || 0, o = origin ? toView(origin) : {x: W / 2, y: H * .7};
     const txt = '+ ' + (a % 1 ? euro(a) : a.toLocaleString('fr-FR') + ' €');
     if (a < 10) { burst(o.x, o.y, Math.max(1, Math.min(10, Math.round(a))), 450, 750, 10, 15); label = {im: makeLabel(txt, 26), x: o.x, y: o.y - 34, float: true, t: 0, dur: 1.4}; }
-    else if (a < 50) { burst(o.x, o.y, 40, 600, 1100, 10, 16); label = {im: makeLabel(txt, 32), x: o.x, y: o.y - 44, float: true, t: 0, dur: 1.7}; }
+    else if (a < 50) { burst(o.x, o.y, 55, 700, 1250, 10, 16); label = {im: makeLabel(txt, 32), x: o.x, y: o.y - 44, float: true, t: 0, dur: 1.7}; }
     else if (a <= 150) { rain(40, 1.2, 10, 15); label = {im: makeLabel(txt, 40, true), x: () => W / 2, y: () => H * .32, t: 0, dur: 2.4}; }
     else if (a <= 500) { rain(140, 2, 11, 18); label = {im: makeLabel(txt, 46, true), x: () => W / 2, y: () => H * .32, t: 0, dur: 2.9}; }
-    else { startMine(); label = {im: makeLabel(txt, 50, true), x: () => W / 2, y: () => H * .3, t: -.3, dur: 4.9}; }
+    else { startMine(); label = {im: makeLabel(txt, 50, true), x: () => W / 2, y: () => H * .3, t: -.3, dur: 5.9}; }
     if (safe) safe.res();
     const pr = new Promise(res => { safe = {res, mine: a > 500}; });
     start();
     return pr;
   }
-  function tap(x, y) { setup(); burst(x, y, 3, 300, 520, 9, 13); start(); }
+  function tap(x, y) { setup(); const p = toView({x, y}); burst(p.x, p.y, 3, 300, 520, 9, 13); start(); }
   return {play, tap};
 })();
 
