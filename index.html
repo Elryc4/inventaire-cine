@@ -160,7 +160,7 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 'use strict';
 /* ====== Inventaire Ciné ======
    Pour publier une nouvelle version : changer APP_VERSION ici, CACHE dans sw.js et version.json (même numéro). */
-const APP_VERSION = '1.0.7';
+const APP_VERSION = '1.0.9';
 const LOCK_MS = 20000, RENEW_MS = 8000, POLL_MS = 20000, UPD_MS = 12 * 3600 * 1000;
 const LS = 'invc_';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -215,220 +215,174 @@ const soldDate = it => it.soldAt || (it.updatedAt || '').slice(0, 10);
 const monthLabel = s => { if (!s) return 'Sans date'; const m = new Date(s + 'T12:00').toLocaleDateString('fr-FR', {month:'long', year:'numeric'}); return m.charAt(0).toUpperCase() + m.slice(1); };
 
 /* ---------- animation de vente (pièces) ----------
-   < 10 € : petite explosion (1 à 10 pièces) depuis Valider ; 10–50 : belle explosion ;
-   50–150 : petite pluie ; 150–500 : vraie pluie ; > 500 : inondation + gros euro qui grossit et tourne. */
+   < 10 € : petite gerbe (1 à 10 pièces) depuis le doigt ; 10–50 € : belle gerbe ;
+   50–150 € : petite pluie ; 150–500 € : vraie pluie ;
+   > 500 € : inondation, grosse pluie de pièces et l'or remplit l'écran par le bas.
+   Tout est calculé au temps réel : même vitesse à 60 ou 120 images par seconde.
+   Le canevas suit la taille de l'écran à chaque image (le clavier qui se ferme ne déforme plus rien). */
 const FX = (() => {
-  let mine = null, cv, ctx, sprite, parts = [], spawners = [], big = null, label = null, raf = 0, dpr = 1, W = 0, H = 0;
-  function makeSprite() {
-    const R = 40, s = document.createElement('canvas'); s.width = s.height = R * 2 + 4;
+  let safe = null, cv, ctx, coinImg, goldPat, parts = [], rains = [], label = null, mine = null, raf = 0, last = 0, dpr = 1, W = 0, H = 0;
+  const G = 1500;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const easeOut = x => 1 - Math.pow(1 - x, 3);
+  const easeInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const easeBack = x => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function makeCoin() {
+    const R = 36, s = document.createElement('canvas'); s.width = s.height = R * 2 + 4;
     const c = s.getContext('2d'), m = R + 2;
     const g = c.createRadialGradient(m - R * .35, m - R * .35, R * .1, m, m, R);
     g.addColorStop(0, '#fff1b8'); g.addColorStop(.45, '#f0bf52'); g.addColorStop(1, '#a8701a');
     c.fillStyle = g; c.beginPath(); c.arc(m, m, R, 0, 7); c.fill();
     c.lineWidth = R * .1; c.strokeStyle = '#8f5f14'; c.beginPath(); c.arc(m, m, R * .8, 0, 7); c.stroke();
     c.fillStyle = '#8f5f14'; c.font = `900 ${R * 1.05}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('€', m, m + R * .06);
-    sprite = s;
+    coinImg = s;
+  }
+  // tuile de pièces entassées : l'or qui monte est peint d'un coup, sans dessiner des centaines de pièces à chaque image
+  function makeGold() {
+    const T = 240, s = document.createElement('canvas'); s.width = s.height = T;
+    const c = s.getContext('2d');
+    c.fillStyle = '#b5791d'; c.fillRect(0, 0, T, T);
+    for (let i = 0; i < 95; i++) {
+      const x = Math.random() * T, y = Math.random() * T, r = rnd(17, 24), k = rnd(.7, 1);
+      for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) {
+        c.save(); c.translate(x + dx, y + dy); c.rotate(Math.random() * 6.3); c.scale(k, 1);
+        c.drawImage(coinImg, -r, -r, r * 2, r * 2); c.restore();
+      }
+    }
+    goldPat = ctx.createPattern(s, 'repeat');
+    if (goldPat.setTransform && window.DOMMatrix) goldPat.setTransform(new DOMMatrix().scale(.75));
   }
   function setup() {
-    if (!cv) { cv = document.createElement('canvas'); cv.id = 'fx'; document.body.append(cv); ctx = cv.getContext('2d'); makeSprite(); }
-    dpr = Math.min(2, devicePixelRatio || 1); W = document.documentElement.clientWidth || innerWidth; H = innerHeight;
-    cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.hidden = false;
+    if (!cv) { cv = document.createElement('canvas'); cv.id = 'fx'; document.body.append(cv); ctx = cv.getContext('2d'); makeCoin(); makeGold(); }
+    cv.hidden = false; if (!mine) cv.style.opacity = 1;
+    fit();
   }
-  const coin = (x, y, vx, vy, r, rain) => parts.push({x, y, vx, vy, r, rain, ph: Math.random() * 6.3, sp: (Math.random() * .22 + .1) * (Math.random() < .5 ? -1 : 1), rot: (Math.random() - .5) * .8});
-  function burst(x, y, n, p) { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.15, v = p * (.55 + Math.random() * .6); coin(x, y, Math.cos(a) * v, Math.sin(a) * v, 9 + Math.random() * 7, false); } }
-  const rain = (n, dur, r0, r1) => spawners.push({n, dur, r0, r1, done: 0, start: performance.now()});
-  const easeBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-  const clamp = v => Math.max(0, Math.min(1, v));
+  function fit() {
+    const w = document.documentElement.clientWidth || innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1);
+    if (w === W && h === H && d === dpr) return;
+    W = w; H = h; dpr = d;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  function start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } }
+
+  /* --- pièces --- */
+  const coin = (x, y, vx, vy, r, cap) => parts.push({x, y, vx, vy, r, cap, ph: Math.random() * 6.3, sp: rnd(6, 13) * (Math.random() < .5 ? -1 : 1), rot: rnd(-.4, .4), vr: rnd(-2, 2)});
+  function burst(x, y, n, v0, v1, r0, r1) {
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + rnd(-.55, .55) * Math.PI, v = rnd(v0, v1); coin(x, y, Math.cos(a) * v, Math.sin(a) * v, rnd(r0, r1), 1400); }
+  }
+  const rain = (n, dur, r0, r1) => rains.push({n, dur, r0, r1, done: 0, t: 0});
+  function drawCoin(p) {
+    const c = Math.cos(p.rot), s = Math.sin(p.rot), k = Math.max(.15, Math.abs(Math.cos(p.ph)));
+    ctx.setTransform(dpr * c * k, dpr * s * k, -dpr * s, dpr * c, dpr * p.x, dpr * p.y);
+    ctx.drawImage(coinImg, -p.r, -p.r, p.r * 2, p.r * 2);
+  }
   function star(x, y, r, a) {
-    if (a <= .02) return;
-    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff4c8'; ctx.translate(x, y); ctx.beginPath();
+    if (a <= .03) return;
+    ctx.setTransform(dpr, 0, 0, dpr, dpr * x, dpr * y); ctx.globalAlpha = a; ctx.fillStyle = '#fff4c8'; ctx.beginPath();
     for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .22 : r, an = i * Math.PI / 4; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
-    ctx.fill(); ctx.restore();
+    ctx.fill(); ctx.globalAlpha = 1;
   }
-  function drawBig(now) {
-    const t = (now - big.start) / 1000; if (t > 4.6) { big = null; return; }
-    const al = t > 3.8 ? clamp(1 - (t - 3.8) / .8) : 1;
-    const s = easeBack(clamp(t / 1)) * (1 + .05 * Math.sin(t * 5)) * (1 + Math.min(t, 3.8) * .05);
-    const R = Math.min(W, H) * .28 * s, cx = W / 2, cy = H * .42;
-    ctx.save(); ctx.globalAlpha = al * .9; ctx.translate(cx, cy); ctx.rotate(t * .6);
-    for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = 'rgba(255,200,90,.11)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 2.6, -R * .2); ctx.lineTo(R * 2.6, R * .2); ctx.fill(); }
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha = al; ctx.translate(cx, cy); ctx.scale(Math.max(.08, Math.abs(Math.cos(t * 2.4))), 1);
-    const g = ctx.createRadialGradient(-R * .3, -R * .3, R * .1, 0, 0, R);
-    g.addColorStop(0, '#fff3c4'); g.addColorStop(.5, '#f0bf52'); g.addColorStop(1, '#9c6512');
-    ctx.shadowColor = 'rgba(255,190,70,.95)'; ctx.shadowBlur = 55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-    ctx.lineWidth = R * .07; ctx.strokeStyle = '#8f5f14'; ctx.beginPath(); ctx.arc(0, 0, R * .84, 0, 7); ctx.stroke();
-    const sh = (t * .8) % 1.6 - .3, lg = ctx.createLinearGradient(-R, -R, R, R);
-    lg.addColorStop(0, '#7a4e0e'); lg.addColorStop(clamp(sh - .12), '#7a4e0e'); lg.addColorStop(clamp(sh), '#fff6cf'); lg.addColorStop(clamp(sh + .12), '#7a4e0e'); lg.addColorStop(1, '#7a4e0e');
-    ctx.fillStyle = lg; ctx.font = `900 ${R * 1.25}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('€', 0, R * .07);
-    ctx.restore();
-    for (let i = 0; i < 16; i++) { const a = i * 2.4 + t * .5, d = R * (1.2 + .35 * Math.sin(i * 1.7)), tw = Math.max(0, Math.sin(t * 6 + i * 1.3)); star(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 5 + 10 * tw, al * tw); }
-    big.R = R;
+
+  /* --- montant affiché (préparé une fois, puis simplement posé) --- */
+  function makeLabel(text, size, pill) {
+    const s = document.createElement('canvas'), c = s.getContext('2d'), k = 2;
+    c.font = `800 ${size}px system-ui,sans-serif`;
+    const tw = c.measureText(text).width, pw = tw + size * 1.2, ph = size * 1.7;
+    s.width = Math.ceil((pw + 40) * k); s.height = Math.ceil((ph + 40) * k);
+    c.scale(k, k); c.translate((pw + 40) / 2, (ph + 40) / 2);
+    if (pill) {
+      c.fillStyle = 'rgba(21,18,14,.78)'; c.strokeStyle = 'rgba(227,168,63,.55)'; c.lineWidth = 1.5;
+      const x = -pw / 2, y = -ph / 2, r = ph / 2;
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + pw, y, x + pw, y + ph, r); c.arcTo(x + pw, y + ph, x, y + ph, r); c.arcTo(x, y + ph, x, y, r); c.arcTo(x, y, x + pw, y, r); c.fill(); c.stroke();
+    }
+    c.font = `800 ${size}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = size * .14; c.lineJoin = 'round'; c.strokeStyle = '#15120e'; c.strokeText(text, 0, size * .04);
+    c.shadowColor = 'rgba(255,190,70,.75)'; c.shadowBlur = 14; c.fillStyle = '#f5c45e'; c.fillText(text, 0, size * .04);
+    return {img: s, w: s.width / k, h: s.height / k};
   }
-  function drawLabel(now) {
-    const t = (now - label.start) / 1000, dur = label.dur;
-    if (t > dur) { label = null; return; }
-    if (t < 0) return;
-    const al = t < .2 ? t / .2 : clamp((dur - t) / .6);
-    let x = label.x, y = label.y, size = label.size;
-    if (label.float) y -= t * 70; else size *= .8 + .2 * easeBack(clamp(t / .5));
-    if (label.underBig && big && big.R) y = H * .42 + big.R * 1.45;
-    ctx.save(); ctx.globalAlpha = al; ctx.font = `800 ${size}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = size * .14; ctx.strokeStyle = '#15120e'; ctx.strokeText(label.text, x, y);
-    ctx.fillStyle = '#f5c45e'; ctx.shadowColor = 'rgba(255,190,70,.7)'; ctx.shadowBlur = 16; ctx.fillText(label.text, x, y);
-    ctx.restore();
+  function drawLabel(dt) {
+    const L = label; L.t += dt;
+    if (L.t < 0) return;
+    if (L.t > L.dur) { label = null; return; }
+    const a = L.t < .25 ? L.t / .25 : clamp((L.dur - L.t) / .5), s = .6 + .4 * easeBack(clamp(L.t / .45));
+    const y = typeof L.y === 'function' ? L.y() : L.y - (L.float ? L.t * 60 : 0), x = typeof L.x === 'function' ? L.x() : L.x;
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * x, dpr * y); ctx.globalAlpha = a;
+    ctx.drawImage(L.im.img, -L.im.w / 2, -L.im.h / 2, L.im.w, L.im.h); ctx.globalAlpha = 1;
+  }
+
+  /* --- inondation (> 500 €) : une grosse pluie de pièces, l'or monte par le bas jusqu'à remplir l'écran --- */
+  function startMine() { mine = {t: 0, spawn: 0}; }
+  function goldSurface(x, lvl, t) { return H - lvl + Math.sin(x * .022 + t * 1.6) * 9 + Math.sin(x * .057 - t * 2.4) * 5; }
+  function drawMine(dt) {
+    const m = mine; m.t += dt; const t = m.t, END = 5.8;
+    if (t > END) { mine = null; cv.style.opacity = 1; return; }
+    cv.style.opacity = t > END - .8 ? clamp((END - t) / .8) : 1;
+    // pluie de plus en plus forte, sur toute la largeur
+    if (t < 4.2) {
+      m.spawn += dt * (40 + 160 * clamp(t / 1.5));
+      while (m.spawn >= 1) { m.spawn--; coin(Math.random() * W, rnd(-90, -30), rnd(-40, 40), rnd(200, 420), rnd(11, 18), 0); }
+    }
+    return easeInOut(clamp((t - .7) / 3.5)) * (H + 60);
+  }
+  function drawGold(lvl, t) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath(); ctx.moveTo(0, H + 2);
+    for (let x = 0; x <= W + 12; x += 12) ctx.lineTo(x, goldSurface(x, lvl, t));
+    ctx.lineTo(W, H + 2); ctx.closePath();
+    ctx.fillStyle = goldPat; ctx.fill();
+    const g = ctx.createLinearGradient(0, H - lvl - 10, 0, H); g.addColorStop(0, 'rgba(255,230,150,.28)'); g.addColorStop(.25, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(60,35,5,.35)');
+    ctx.fillStyle = g; ctx.fill();
+    for (let x = -6, i = 0; x < W + 20; x += 20, i++) {
+      const y = goldSurface(x, lvl, t);
+      ctx.setTransform(dpr * Math.max(.35, Math.abs(Math.cos(i * 1.7 + t * .8))), 0, 0, dpr, dpr * x, dpr * (y + 2 + (i % 3) * 3));
+      ctx.drawImage(coinImg, -12, -12, 24, 24);
+    }
+    for (let i = 0; i < 12; i++) { const x = (i * 97.3 + t * 14) % W, tw = Math.max(0, Math.sin(t * 6 + i * 2.1)); star(x, goldSurface(x, lvl, t) + 14 + (i % 4) * 34, 3 + 8 * tw, tw); }
   }
   function step(now) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    for (const s of spawners) {
-      const target = Math.min(s.n, Math.floor(s.n * (now - s.start) / s.dur));
-      while (s.done < target) { s.done++; coin(Math.random() * W, -30 - Math.random() * 60, (Math.random() - .5) * 1.5, 2 + Math.random() * 4, s.r0 + Math.random() * (s.r1 - s.r0), true); }
+    raf = 0;
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    fit();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const s of rains) {
+      s.t += dt; const target = Math.min(s.n, Math.floor(s.n * s.t / s.dur));
+      while (s.done < target) { s.done++; coin(Math.random() * W, rnd(-90, -30), rnd(-40, 40), rnd(150, 380), rnd(s.r0, s.r1), 0); }
     }
-    spawners = spawners.filter(s => s.done < s.n);
+    rains = rains.filter(s => s.done < s.n);
+    const mt = mine ? mine.t + dt : 0;
+    const lvl = mine ? drawMine(dt) : 0;
+    const surf = lvl ? H - lvl : H + 999;
     for (const p of parts) {
-      p.vy = Math.min(p.vy + .38, p.rain ? 11 + p.r * .25 : 20); p.vx *= .995; p.x += p.vx; p.y += p.vy; p.ph += p.sp; p.rot += p.vx * .01;
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.max(.12, Math.abs(Math.cos(p.ph))), 1);
-      ctx.drawImage(sprite, -p.r, -p.r, p.r * 2, p.r * 2); ctx.restore();
+      p.vy += G * dt; const cap = p.cap || (650 + p.r * 18); if (p.vy > cap) p.vy = cap;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.ph += p.sp * dt; p.rot += p.vr * dt;
+      drawCoin(p);
     }
-    parts = parts.filter(p => p.y < H + 60 && !(mine && p.y > H - mine.level + 10));
-    if (mine) drawMine(now);
-    if (big) drawBig(now);
-    if (label) drawLabel(now);
-    if (parts.length || spawners.length || big || label || mine) raf = requestAnimationFrame(step);
-    else { raf = 0; cv.hidden = true; }
-  }
-  /* --- gros tombereau de mine (> 500 €) --- */
-  function startMine(now) {
-    const tw = Math.min(W * .96, 480), sc = tw / 415, pile = [];
-    for (let y = H + 10; y > -40; y -= 17) for (let x = -10; x < W + 20; x += 24) pile.push({x: x + Math.random() * 14, y: y + Math.random() * 8, r: 11 + Math.random() * 5, ph: Math.random() * 6.3, rot: Math.random() * 6.3});
-    mine = {start: now, sc, tw, pile, level: 0, last: now};
-  }
-  function tire(x, y, r, ang, back) {
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = back ? '#0a0807' : '#141110'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
-    ctx.save(); ctx.rotate(ang); ctx.fillStyle = back ? '#14110f' : '#2a241f';
-    for (let i = 0; i < 24; i++) { ctx.rotate(Math.PI / 12); ctx.beginPath(); ctx.moveTo(r * .84, -r * .06); ctx.lineTo(r, -r * .1); ctx.lineTo(r, r * .03); ctx.lineTo(r * .84, r * .06); ctx.fill(); }
-    ctx.restore();
-    ctx.strokeStyle = back ? '#181412' : '#302924'; ctx.lineWidth = r * .05; ctx.beginPath(); ctx.arc(0, 0, r * .73, 0, 7); ctx.stroke();
-    if (!back) {
-      const g = ctx.createRadialGradient(-r * .15, -r * .15, r * .05, 0, 0, r * .54); g.addColorStop(0, '#a39a8a'); g.addColorStop(1, '#4b443b');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * .54, 0, 7); ctx.fill();
-      ctx.save(); ctx.rotate(ang); ctx.fillStyle = '#2b2621';
-      for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI / 7); ctx.beginPath(); ctx.arc(r * .38, 0, r * .035, 0, 7); ctx.fill(); }
-      ctx.restore();
-      ctx.fillStyle = '#c98f2c'; ctx.beginPath(); ctx.arc(0, 0, r * .22, 0, 7); ctx.fill();
-      ctx.fillStyle = '#3a3128'; ctx.beginPath(); ctx.arc(0, 0, r * .09, 0, 7); ctx.fill();
-    }
-    ctx.restore();
-  }
-  // benne (unités camion : sol = 0, pivot à l'arrière)
-  const BED = [[95,-120],[22,-150],[10,-164],[34,-228],[294,-238],[298,-272],[396,-272],[396,-260],[306,-256],[300,-160],[205,-122]];
-  const PIV = [95, -120];
-  const rotPt = (p, a) => { const dx = p[0] - PIV[0], dy = p[1] - PIV[1], c = Math.cos(-a), s = Math.sin(-a); return [PIV[0] + dx * c - dy * s, PIV[1] + dx * s + dy * c]; };
-  const seg = (p, q) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
-  function drawTruck(ox, gy, sc, bedA, wa, bob) {
-    const Y = '#e3a83f', Yl = '#f6cf78', Yd = '#a8701a', D = '#2a241c', K = '#14110e';
-    ctx.save(); ctx.translate(ox, gy); ctx.scale(sc, sc);
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(210, 2, 215, 11, 0, 0, 7); ctx.fill();
-    ctx.translate(0, bob / sc);
-    tire(124, -64, 64, wa + .3, true);
-    ctx.fillStyle = D; ctx.fillRect(48, -134, 334, 30);
-    ctx.fillStyle = K; ctx.fillRect(168, -106, 96, 18);
-    ctx.fillStyle = '#3d352c'; ctx.fillRect(48, -134, 334, 5);
-    const hb = rotPt([218, -127], bedA);
-    ctx.lineCap = 'round'; ctx.strokeStyle = '#5d564b'; ctx.lineWidth = 15; seg([192, -114], hb);
-    ctx.strokeStyle = '#ddd5c4'; ctx.lineWidth = 7; seg([(192 + hb[0]) / 2, (-114 + hb[1]) / 2], hb);
-    let g = ctx.createLinearGradient(0, -204, 0, -100); g.addColorStop(0, Yl); g.addColorStop(1, Yd);
-    ctx.fillStyle = g; ctx.fillRect(328, -204, 66, 102);
-    ctx.fillStyle = K; ctx.fillRect(350, -194, 40, 78);
-    ctx.fillStyle = '#3a3128'; for (let i = 0; i < 9; i++) ctx.fillRect(352, -190 + i * 8.4, 36, 3.4);
-    ctx.fillStyle = '#fff4cc'; ctx.fillRect(385, -112, 10, 8); ctx.fillRect(385, -202, 8, 6);
-    ctx.save(); ctx.beginPath(); ctx.rect(328, -104, 70, 11); ctx.clip(); ctx.fillStyle = K; ctx.fillRect(328, -104, 70, 11);
-    ctx.fillStyle = Y; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.moveTo(326 + i * 10, -93); ctx.lineTo(333 + i * 10, -104); ctx.lineTo(338 + i * 10, -104); ctx.lineTo(331 + i * 10, -93); ctx.fill(); }
-    ctx.restore();
-    ctx.fillStyle = Yd; ctx.fillRect(248, -210, 152, 8);
-    ctx.strokeStyle = D; ctx.lineWidth = 3; ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(372, -210); ctx.lineTo(372, -236); ctx.lineTo(400, -236); ctx.lineTo(400, -210); ctx.moveTo(386, -236); ctx.lineTo(386, -210); ctx.stroke();
-    g = ctx.createLinearGradient(0, -258, 0, -210); g.addColorStop(0, Yl); g.addColorStop(1, Y);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(304, -210); ctx.lineTo(304, -257); ctx.lineTo(358, -257); ctx.lineTo(368, -210); ctx.fill();
-    ctx.fillStyle = '#25323c'; ctx.beginPath(); ctx.moveTo(312, -217); ctx.lineTo(312, -249); ctx.lineTo(352, -249); ctx.lineTo(359, -217); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.moveTo(316, -249); ctx.lineTo(329, -249); ctx.lineTo(316, -228); ctx.fill();
-    ctx.strokeStyle = Yd; ctx.lineWidth = 2.5; seg([333, -249], [333, -217]);
-    ctx.fillStyle = K; ctx.fillRect(298, -246, 4, 18);
-    ctx.strokeStyle = '#3a3128'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(402, -58); ctx.lineTo(344, -204); ctx.moveTo(414, -58); ctx.lineTo(356, -204);
-    for (let i = 0; i < 10; i++) { const t = i / 9; ctx.moveTo(402 - 58 * t, -58 - 146 * t); ctx.lineTo(414 - 58 * t, -58 - 146 * t); }
-    ctx.stroke();
-    const P = BED.map(p => rotPt(p, bedA));
-    if (bedA < .03) {
-      ctx.fillStyle = '#d4952b'; ctx.beginPath(); ctx.moveTo(36, -227); ctx.quadraticCurveTo(165, -300, 292, -236); ctx.fill();
-      for (let i = 0; i < 23; i++) ctx.drawImage(sprite, 38 + i * 11, -250 - Math.sin(i / 22 * Math.PI) * 26 + (i * 7) % 6, 18, 18);
-    }
-    const ys = P.map(p => p[1]);
-    g = ctx.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys)); g.addColorStop(0, Yl); g.addColorStop(.45, Y); g.addColorStop(1, Yd);
-    ctx.fillStyle = g; ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = Yd; ctx.lineWidth = 2; ctx.stroke();
-    const topY = x => -228 - (x - 34) / 260 * 10 + 7;
-    const botY = x => x < 95 ? -150 + (x - 22) / 73 * 30 - 7 : x < 205 ? -128 : -122 - (x - 205) / 95 * 38 - 6;
-    ctx.strokeStyle = 'rgba(150,95,20,.85)'; ctx.lineWidth = 6;
-    for (let x = 58; x <= 286; x += 38) seg(rotPt([x, topY(x)], bedA), rotPt([x, botY(x)], bedA));
-    ctx.strokeStyle = Yd; ctx.lineWidth = 8; seg(rotPt([34, -228], bedA), rotPt([294, -238], bedA));
-    ctx.strokeStyle = 'rgba(255,240,200,.35)'; ctx.lineWidth = 2; seg(rotPt([36, -232], bedA), rotPt([294, -242], bedA));
-    tire(118, -64, 64, wa);
-    tire(300, -64, 64, wa);
-    ctx.restore();
-    const lip = rotPt([10, -164], bedA);
-    return {x: ox + lip[0] * sc, y: gy + bob + lip[1] * sc, top: gy + bob + Math.min(...ys, -272) * sc};
-  }
-  function drawMine(now) {
-    const m = mine, t = (now - m.start) / 1000, dt = Math.min(.05, (now - m.last) / 1000); m.last = now;
-    if (t > 7.6) { mine = null; return; }
-    const sc = m.sc, gy = H * .64, x0 = -m.tw * 1.15, tx = W / 2 - m.tw * .5;
-    const ease = x => 1 - Math.pow(1 - x, 3);
-    let ox, bob = 0;
-    if (t < 1.6) { const k = ease(t / 1.6); ox = x0 + (tx - x0) * k; bob = Math.sin(t * 20) * 1.5 * (1 - k); }
-    else { ox = tx; bob = t < 2 ? Math.sin((t - 1.6) * 20) * 2.5 * (1 - (t - 1.6) / .4) : 0; }
-    const wa = (ox - x0) / (64 * sc);
-    const bedA = t < 2 ? 0 : t < 3.1 ? ease((t - 2) / 1.1) * .85 : .85 + Math.sin(t * 9) * .012;
-    const al = t > 6.6 ? Math.max(0, 1 - (t - 6.6) / 1) : 1;
-    ctx.save(); ctx.globalAlpha = al;
-    if (!m.gone) {
-      if (t > 1.1 && t < 2.6) {
-        const k = (t - 1.1) / 1.5;
-        for (let i = 0; i < 9; i++) { const r = (20 + i * 6) * sc * (.5 + k); ctx.fillStyle = `rgba(150,130,100,${.22 * (1 - k)})`; ctx.beginPath(); ctx.arc(ox + (60 + i * 38) * sc - k * 40 * sc, gy - (10 + (i % 3) * 14) * sc - k * 30 * sc, r, 0, 7); ctx.fill(); }
-      }
-      const tr = drawTruck(ox, gy, sc, bedA, wa, bob); m.top = tr.top;
-      if (t > 2.3) for (let i = 0; i < 7; i++) coin(tr.x + (Math.random() - .5) * 30 * sc, tr.y + Math.random() * 20, -(1 + Math.random() * 4), 1 + Math.random() * 3, 10 + Math.random() * 7, false);
-    }
-    if (t > 2.5) m.level = Math.min(H + 80, m.level + dt * (H + 80) / 3);
-    if (m.level > 0) {
-      const surf = x => H - m.level + Math.sin(x * .025 + t * 2) * 10 + Math.sin(x * .061 - t * 3) * 6;
-      ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W + 10; x += 10) ctx.lineTo(x, surf(x) + 8); ctx.lineTo(W, H); ctx.closePath();
-      const g = ctx.createLinearGradient(0, H - m.level, 0, H); g.addColorStop(0, '#f0bf52'); g.addColorStop(1, '#8f5f14');
-      ctx.fillStyle = g; ctx.fill();
-      for (const p of m.pile) {
-        if (p.y < surf(p.x)) continue;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.max(.35, Math.abs(Math.cos(p.ph))), 1);
-        ctx.drawImage(sprite, -p.r, -p.r, p.r * 2, p.r * 2); ctx.restore();
-      }
-      for (let i = 0; i < 14; i++) { const x = (i * 97.3 + t * 13) % W, tw = Math.max(0, Math.sin(t * 7 + i * 2.1)); star(x, surf(x) + 10 + (i % 4) * 30, 4 + 9 * tw, tw * al); }
-      // le camion n'est retiré qu'une fois entièrement recouvert par l'or
-      if (!m.gone && m.top != null && H - m.level + 20 < m.top) m.gone = true;
-    }
-    ctx.restore();
+    parts = parts.filter(p => p.y < H + 60 && p.y < surf + 14);
+    if (lvl > 0) drawGold(lvl, mt);
+    if (label) drawLabel(dt);
+    // moment sûr pour changer d'écran : quand l'or couvre tout (inondation) ou quand le montant a disparu
+    if (safe && (safe.mine ? lvl >= H + 30 || !mine : !label)) { safe.res(); safe = null; }
+    if (parts.length || rains.length || label || mine) raf = requestAnimationFrame(step);
+    else { cv.hidden = true; cv.style.opacity = 1; if (safe) { safe.res(); safe = null; } }
   }
   function play(amount, origin) {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     setup();
-    const a = Number(amount) || 0, o = origin || {x: W / 2, y: H * .7}, now = performance.now();
+    const a = Number(amount) || 0, o = origin || {x: W / 2, y: H * .7};
     const txt = '+ ' + (a % 1 ? euro(a) : a.toLocaleString('fr-FR') + ' €');
-    if (a < 10) { burst(o.x, o.y, Math.max(1, Math.min(10, Math.round(a))), 11); label = {text: txt, x: o.x, y: o.y - 20, size: 26, float: true, start: now, dur: 1.5}; }
-    else if (a < 50) { burst(o.x, o.y, 45, 15); label = {text: txt, x: o.x, y: o.y - 30, size: 32, float: true, start: now, dur: 1.8}; }
-    else if (a <= 150) { rain(45, 1400, 10, 16); label = {text: txt, x: W / 2, y: H * .4, size: 40, start: now, dur: 2.4}; }
-    else if (a <= 500) { rain(160, 2300, 11, 18); label = {text: txt, x: W / 2, y: H * .4, size: 48, start: now, dur: 3}; }
-    else { startMine(now); label = {text: txt, x: W / 2, y: H * .26, size: 54, start: now + 2600, dur: 4.2}; }
-    if (!raf) raf = requestAnimationFrame(step);
+    if (a < 10) { burst(o.x, o.y, Math.max(1, Math.min(10, Math.round(a))), 450, 750, 10, 15); label = {im: makeLabel(txt, 26), x: o.x, y: o.y - 34, float: true, t: 0, dur: 1.4}; }
+    else if (a < 50) { burst(o.x, o.y, 40, 600, 1100, 10, 16); label = {im: makeLabel(txt, 32), x: o.x, y: o.y - 44, float: true, t: 0, dur: 1.7}; }
+    else if (a <= 150) { rain(40, 1.2, 10, 15); label = {im: makeLabel(txt, 40, true), x: () => W / 2, y: () => H * .32, t: 0, dur: 2.4}; }
+    else if (a <= 500) { rain(140, 2, 11, 18); label = {im: makeLabel(txt, 46, true), x: () => W / 2, y: () => H * .32, t: 0, dur: 2.9}; }
+    else { startMine(); label = {im: makeLabel(txt, 50, true), x: () => W / 2, y: () => H * .3, t: -.3, dur: 4.9}; }
+    if (safe) safe.res();
+    const pr = new Promise(res => { safe = {res, mine: a > 500}; });
+    start();
+    return pr;
   }
-  function tap(x, y) { setup(); burst(x, y, 3, 8); if (!raf) raf = requestAnimationFrame(step); }
+  function tap(x, y) { setup(); burst(x, y, 3, 300, 520, 9, 13); start(); }
   return {play, tap};
 })();
 
@@ -1006,6 +960,18 @@ function removePhoto(btn) {
   else EDIT.removed.push(id);
   renderForm();
 }
+const keyboardOpen = () => !!(window.visualViewport && innerHeight - visualViewport.height > 120);
+function keyboardGone() {
+  // attend que le clavier soit complètement rentré (hauteur visible stable), 900 ms au plus
+  return new Promise(res => {
+    const vv = window.visualViewport, t0 = Date.now(); let h = vv ? vv.height : 0, same = 0;
+    const tick = () => {
+      const n = vv ? vv.height : 0; same = Math.abs(n - h) < 1 ? same + 1 : 0; h = n;
+      if ((same >= 3 && !keyboardOpen()) || Date.now() - t0 > 900) res(); else setTimeout(tick, 50);
+    };
+    setTimeout(tick, 120);
+  });
+}
 function openSaleModal(prev) {
   const d = EDIT.draft;
   const m = document.createElement('div'); m.id = 'saleModal'; m.className = 'modal';
@@ -1022,10 +988,17 @@ function openSaleModal(prev) {
     const r = $('#smOk').getBoundingClientRect();
     const o = ev && (ev.clientX || ev.clientY) ? {x: ev.clientX, y: ev.clientY} : {x: r.left + r.width / 2, y: r.top + r.height / 2};
     collectForm(); d.status = 'vendu'; d.price = Number(v); d.soldAt = $('#smDate').value || today();
-    m.remove();
-    if (SET.saleAnim !== false) FX.play(d.price, o);
-    sheet.style.pointerEvents = 'none';
-    await new Promise(res => setTimeout(res, 1000));   // la fiche reste 1 s avant de changer d'écran
+    // déroulé : 1) les petites gerbes partent tout de suite du doigt ; 2) on attend que le clavier soit rentré ;
+    // 3) les pluies et l'inondation partent sur un écran stable ; 4) l'écran change seulement au moment sûr
+    // (pièces retombées, ou or qui couvre tout l'écran pour l'inondation)
+    const anim = SET.saleAnim !== false, small = d.price < 50;
+    const kb = keyboardOpen();
+    m.remove(); sheet.style.pointerEvents = 'none';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    let done = anim && small ? FX.play(d.price, o) : null;
+    if (kb) await keyboardGone();
+    if (anim && !small) done = FX.play(d.price);
+    if (done) await done; else await new Promise(res => setTimeout(res, 300));
     sheet.style.pointerEvents = '';
     if (EDIT) await saveEdit();
   };
