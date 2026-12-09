@@ -136,7 +136,7 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 .trow{display:flex;gap:8px;align-items:center;padding:8px;border-radius:10px;background:var(--card2);margin:6px 0}
 .trow button{padding:7px 10px;font-size:14px;flex:none}
 .trash>summary{color:var(--mut)}
-#sheet.checking .sh-body{opacity:.45;filter:grayscale(.6)}
+#sheet.checking #ef,#sheet.checking .sh-body>.danger{opacity:.45}
 #sheet.checking .padd{pointer-events:none}
 #sheet.checking .sh-top h2{color:var(--mut)}
 .ver{text-align:center;color:var(--mut);font-size:13px;margin:22px 0}
@@ -163,7 +163,7 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 'use strict';
 /* ====== Inventaire Ciné ======
    Pour publier une nouvelle version : changer APP_VERSION ici, CACHE dans sw.js et version.json (même numéro). */
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 const LOCK_MS = 20000, RENEW_MS = 8000, POLL_MS = 20000, UPD_MS = 12 * 3600 * 1000;
 const LS = 'invc_';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
