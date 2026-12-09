@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#15120e">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -12,6 +12,7 @@
 :root{--bg:#15120e;--card:#211c16;--card2:#2a241c;--line:#3b3229;--txt:#f2e9d8;--mut:#a39581;--acc:#e3a83f;--ok:#71b874;--bad:#e0675a;--warn:#e3b13f}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 button{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
@@ -24,6 +25,9 @@ label{display:block;margin:12px 0;color:var(--mut);font-size:14px}
 .lbl{color:var(--mut);font-size:14px;margin:12px 0 4px}
 fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0;padding:8px 12px 4px}
 legend{color:var(--acc);padding:0 6px;font-weight:600}
+.ico{width:1.1em;height:1.1em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.th .ico{width:28px;height:28px;color:var(--acc);opacity:.85}
+.lockbig{text-align:center;margin:30px 0 0;color:var(--warn)} .lockbig .ico{width:46px;height:46px}
 .mut{color:var(--mut)} .small{font-size:13px} .ok{color:var(--ok)} .warn{color:var(--warn)}
 header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
@@ -113,6 +117,21 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 .conf h3{margin:8px 0 2px}
 .conf table td{vertical-align:top;font-size:14px}
 .conf th{text-align:left;font-size:12px;color:var(--mut);font-weight:500;padding:6px 4px}
+.seg{display:flex;gap:6px;padding:0 10px 6px}
+.seg button{flex:1;padding:6px;font-size:14px}
+.seg button.on{border-color:var(--acc);color:var(--acc)}
+.sold>summary{color:#e9cf8f}
+.soldcat .fmt{margin:8px 10px;background:var(--card2)}
+.soldcat .row{background:var(--card)}
+.modal{position:fixed;inset:0;z-index:75;background:#000b;display:grid;place-items:center;padding:20px}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 10px;width:100%;max-width:340px;box-shadow:0 10px 40px #000c}
+.mcard h3{margin:0 0 4px;color:var(--acc);font-size:20px;text-align:center}
+.eur{display:flex;align-items:center;gap:8px}
+.eur input{font-size:26px;font-weight:700;text-align:right}
+.eur span{font-size:24px;color:var(--acc);font-weight:700}
+.big{width:100%;padding:14px;font-size:18px;margin-top:10px;box-shadow:0 4px 18px #e3a83f55}
+.link{width:100%;background:none;border:0;color:var(--mut);font-size:14px;margin-top:4px}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:90;pointer-events:none}
 .ver{text-align:center;color:var(--mut);font-size:13px;margin:22px 0}
 </style>
 </head>
@@ -137,7 +156,7 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 'use strict';
 /* ====== Inventaire Ciné ======
    Pour publier une nouvelle version : changer APP_VERSION ici, CACHE dans sw.js et version.json (même numéro). */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.3';
 const LOCK_MS = 20000, RENEW_MS = 8000, POLL_MS = 20000, UPD_MS = 12 * 3600 * 1000;
 const LS = 'invc_';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -177,8 +196,213 @@ function fixCfg(c) {
   return c;
 }
 
+/* ---------- icônes (SVG, couleur du texte) ---------- */
+const ICO = {
+  trash: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>',
+  lock:  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
+  warn:  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19H3L12 4zM12 10v4.5M12 17v.3"/></svg>',
+  reel:  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="6.3" r="1.7"/><circle cx="17.2" cy="9.1" r="1.7"/><circle cx="17.2" cy="14.9" r="1.7"/><circle cx="12" cy="17.7" r="1.7"/><circle cx="6.8" cy="14.9" r="1.7"/><circle cx="6.8" cy="9.1" r="1.7"/></svg>'
+};
+
+/* ---------- dates de vente ---------- */
+const today = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+const fmtDay = s => s ? new Date(s + 'T12:00').toLocaleDateString('fr-FR') : '';
+const soldDate = it => it.soldAt || (it.updatedAt || '').slice(0, 10);
+const monthLabel = s => { if (!s) return 'Sans date'; const m = new Date(s + 'T12:00').toLocaleDateString('fr-FR', {month:'long', year:'numeric'}); return m.charAt(0).toUpperCase() + m.slice(1); };
+
+/* ---------- animation de vente (pièces) ----------
+   < 10 € : petite explosion (1 à 10 pièces) depuis Valider ; 10–50 : belle explosion ;
+   50–150 : petite pluie ; 150–500 : vraie pluie ; > 500 : inondation + gros euro qui grossit et tourne. */
+const FX = (() => {
+  let mine = null, cv, ctx, sprite, parts = [], spawners = [], big = null, label = null, raf = 0, dpr = 1, W = 0, H = 0;
+  function makeSprite() {
+    const R = 40, s = document.createElement('canvas'); s.width = s.height = R * 2 + 4;
+    const c = s.getContext('2d'), m = R + 2;
+    const g = c.createRadialGradient(m - R * .35, m - R * .35, R * .1, m, m, R);
+    g.addColorStop(0, '#fff1b8'); g.addColorStop(.45, '#f0bf52'); g.addColorStop(1, '#a8701a');
+    c.fillStyle = g; c.beginPath(); c.arc(m, m, R, 0, 7); c.fill();
+    c.lineWidth = R * .1; c.strokeStyle = '#8f5f14'; c.beginPath(); c.arc(m, m, R * .8, 0, 7); c.stroke();
+    c.fillStyle = '#8f5f14'; c.font = `900 ${R * 1.05}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('€', m, m + R * .06);
+    sprite = s;
+  }
+  function setup() {
+    if (!cv) { cv = document.createElement('canvas'); cv.id = 'fx'; document.body.append(cv); ctx = cv.getContext('2d'); makeSprite(); }
+    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cv.hidden = false;
+  }
+  const coin = (x, y, vx, vy, r, rain) => parts.push({x, y, vx, vy, r, rain, ph: Math.random() * 6.3, sp: (Math.random() * .22 + .1) * (Math.random() < .5 ? -1 : 1), rot: (Math.random() - .5) * .8});
+  function burst(x, y, n, p) { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.15, v = p * (.55 + Math.random() * .6); coin(x, y, Math.cos(a) * v, Math.sin(a) * v, 9 + Math.random() * 7, false); } }
+  const rain = (n, dur, r0, r1) => spawners.push({n, dur, r0, r1, done: 0, start: performance.now()});
+  const easeBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  const clamp = v => Math.max(0, Math.min(1, v));
+  function star(x, y, r, a) {
+    if (a <= .02) return;
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff4c8'; ctx.translate(x, y); ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .22 : r, an = i * Math.PI / 4; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+    ctx.fill(); ctx.restore();
+  }
+  function drawBig(now) {
+    const t = (now - big.start) / 1000; if (t > 4.6) { big = null; return; }
+    const al = t > 3.8 ? clamp(1 - (t - 3.8) / .8) : 1;
+    const s = easeBack(clamp(t / 1)) * (1 + .05 * Math.sin(t * 5)) * (1 + Math.min(t, 3.8) * .05);
+    const R = Math.min(W, H) * .28 * s, cx = W / 2, cy = H * .42;
+    ctx.save(); ctx.globalAlpha = al * .9; ctx.translate(cx, cy); ctx.rotate(t * .6);
+    for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = 'rgba(255,200,90,.11)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 2.6, -R * .2); ctx.lineTo(R * 2.6, R * .2); ctx.fill(); }
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = al; ctx.translate(cx, cy); ctx.scale(Math.max(.08, Math.abs(Math.cos(t * 2.4))), 1);
+    const g = ctx.createRadialGradient(-R * .3, -R * .3, R * .1, 0, 0, R);
+    g.addColorStop(0, '#fff3c4'); g.addColorStop(.5, '#f0bf52'); g.addColorStop(1, '#9c6512');
+    ctx.shadowColor = 'rgba(255,190,70,.95)'; ctx.shadowBlur = 55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.lineWidth = R * .07; ctx.strokeStyle = '#8f5f14'; ctx.beginPath(); ctx.arc(0, 0, R * .84, 0, 7); ctx.stroke();
+    const sh = (t * .8) % 1.6 - .3, lg = ctx.createLinearGradient(-R, -R, R, R);
+    lg.addColorStop(0, '#7a4e0e'); lg.addColorStop(clamp(sh - .12), '#7a4e0e'); lg.addColorStop(clamp(sh), '#fff6cf'); lg.addColorStop(clamp(sh + .12), '#7a4e0e'); lg.addColorStop(1, '#7a4e0e');
+    ctx.fillStyle = lg; ctx.font = `900 ${R * 1.25}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('€', 0, R * .07);
+    ctx.restore();
+    for (let i = 0; i < 16; i++) { const a = i * 2.4 + t * .5, d = R * (1.2 + .35 * Math.sin(i * 1.7)), tw = Math.max(0, Math.sin(t * 6 + i * 1.3)); star(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 5 + 10 * tw, al * tw); }
+    big.R = R;
+  }
+  function drawLabel(now) {
+    const t = (now - label.start) / 1000, dur = label.dur;
+    if (t > dur) { label = null; return; }
+    if (t < 0) return;
+    const al = t < .2 ? t / .2 : clamp((dur - t) / .6);
+    let x = label.x, y = label.y, size = label.size;
+    if (label.float) y -= t * 70; else size *= .8 + .2 * easeBack(clamp(t / .5));
+    if (label.underBig && big && big.R) y = H * .42 + big.R * 1.45;
+    ctx.save(); ctx.globalAlpha = al; ctx.font = `800 ${size}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = size * .14; ctx.strokeStyle = '#15120e'; ctx.strokeText(label.text, x, y);
+    ctx.fillStyle = '#f5c45e'; ctx.shadowColor = 'rgba(255,190,70,.7)'; ctx.shadowBlur = 16; ctx.fillText(label.text, x, y);
+    ctx.restore();
+  }
+  function step(now) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    for (const s of spawners) {
+      const target = Math.min(s.n, Math.floor(s.n * (now - s.start) / s.dur));
+      while (s.done < target) { s.done++; coin(Math.random() * W, -30 - Math.random() * 60, (Math.random() - .5) * 1.5, 2 + Math.random() * 4, s.r0 + Math.random() * (s.r1 - s.r0), true); }
+    }
+    spawners = spawners.filter(s => s.done < s.n);
+    for (const p of parts) {
+      p.vy = Math.min(p.vy + .38, p.rain ? 11 + p.r * .25 : 20); p.vx *= .995; p.x += p.vx; p.y += p.vy; p.ph += p.sp; p.rot += p.vx * .01;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.max(.12, Math.abs(Math.cos(p.ph))), 1);
+      ctx.drawImage(sprite, -p.r, -p.r, p.r * 2, p.r * 2); ctx.restore();
+    }
+    parts = parts.filter(p => p.y < H + 60 && !(mine && p.y > H - mine.level + 10));
+    if (mine) drawMine(now);
+    if (big) drawBig(now);
+    if (label) drawLabel(now);
+    if (parts.length || spawners.length || big || label || mine) raf = requestAnimationFrame(step);
+    else { raf = 0; cv.hidden = true; }
+  }
+  /* --- gros tombereau de mine (> 500 €) --- */
+  function startMine(now) {
+    const tw = Math.min(W * .94, 470), sc = tw / 400, pile = [];
+    for (let y = H + 10; y > -40; y -= 17) for (let x = -10; x < W + 20; x += 24) pile.push({x: x + Math.random() * 14, y: y + Math.random() * 8, r: 11 + Math.random() * 5, ph: Math.random() * 6.3, rot: Math.random() * 6.3});
+    mine = {start: now, sc, tw, pile, level: 0, last: now};
+  }
+  function wheel(x, y, r, ang) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#16120e'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.save(); ctx.rotate(ang); ctx.fillStyle = '#2b241d';
+    for (let i = 0; i < 16; i++) { ctx.rotate(Math.PI / 8); ctx.fillRect(r * .8, -r * .07, r * .2, r * .14); }
+    ctx.fillStyle = '#c98f2c'; ctx.beginPath(); ctx.arc(0, 0, r * .48, 0, 7); ctx.fill();
+    ctx.fillStyle = '#8f5f14'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.arc(r * .32, 0, r * .05, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#3a3128'; ctx.beginPath(); ctx.arc(0, 0, r * .16, 0, 7); ctx.fill();
+    ctx.restore(); ctx.restore();
+  }
+  function drawTruck(ox, gy, sc, bedA, wa, bob) {
+    ctx.save(); ctx.translate(ox, gy + bob); ctx.scale(sc, sc);
+    const Y = '#e3a83f', Yd = '#b07a1f', D = '#2a241c', K = '#16120e';
+    // roue arrière jumelée (derrière)
+    wheel(102, -52, 52, wa + .4);
+    // châssis
+    ctx.fillStyle = D; ctx.fillRect(30, -120, 345, 34);
+    ctx.fillStyle = K; ctx.fillRect(60, -98, 260, 10);
+    // vérin de levage
+    const px = 34, py = -122, hx = 150, hy = -36;
+    const bx = px + hx * Math.cos(-bedA) - hy * Math.sin(-bedA), by = py + hx * Math.sin(-bedA) + hy * Math.cos(-bedA);
+    ctx.strokeStyle = '#8a8172'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(150, -104); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.strokeStyle = '#c9c0b0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(150, -104); ctx.lineTo((150 + bx) / 2, (-104 + by) / 2); ctx.stroke();
+    // avant : pare-chocs, calandre, pont, cabine, échelle
+    ctx.fillStyle = Y; ctx.fillRect(300, -168, 92, 64);
+    ctx.fillStyle = K; for (let i = 0; i < 5; i++) ctx.fillRect(370, -160 + i * 11, 18, 6);
+    ctx.fillStyle = '#fff2c2'; ctx.fillRect(381, -112, 10, 7);
+    ctx.fillStyle = Y; ctx.fillRect(292, -172, 104, 8);
+    ctx.fillStyle = Y; ctx.fillRect(304, -232, 64, 60);
+    ctx.fillStyle = '#34424c'; ctx.fillRect(314, -224, 46, 28);
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(318, -224); ctx.lineTo(332, -224); ctx.lineTo(318, -204); ctx.fill();
+    ctx.strokeStyle = D; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(296, -194); ctx.lineTo(396, -194); ctx.moveTo(300, -194); ctx.lineTo(300, -172); ctx.moveTo(392, -194); ctx.lineTo(392, -172); ctx.stroke();
+    ctx.strokeStyle = D; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(398, -104); ctx.lineTo(372, -170); ctx.moveTo(408, -104); ctx.lineTo(382, -170);
+    for (let i = 0; i < 6; i++) { const t = i / 5; ctx.moveTo(398 - 26 * t, -104 - 66 * t); ctx.lineTo(408 - 26 * t, -104 - 66 * t); } ctx.stroke();
+    // benne (pivot à l'arrière)
+    ctx.save(); ctx.translate(px, py); ctx.rotate(-bedA);
+    if (bedA < .05) { // chargement d'or visible
+      ctx.fillStyle = '#e3a83f'; ctx.beginPath(); ctx.moveTo(-8, -86); ctx.quadraticCurveTo(110, -150, 250, -96); ctx.fill();
+      for (let i = 0; i < 18; i++) ctx.drawImage(sprite, 4 + i * 13, -112 + Math.sin(i * 1.7) * 9 + Math.abs(i - 9) * 2.2, 20, 20);
+    }
+    ctx.fillStyle = Y; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-16, -88); ctx.lineTo(262, -98); ctx.lineTo(262, -4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = Y; ctx.fillRect(250, -114, 92, 14); // casquette au-dessus de la cabine
+    ctx.fillStyle = Yd; for (let i = 0; i < 6; i++) ctx.fillRect(20 + i * 40, -90, 7, 84);
+    ctx.fillStyle = Yd; ctx.fillRect(-16, -94, 278, 8);
+    ctx.fillStyle = Yd; ctx.fillRect(250, -102, 92, 4);
+    ctx.restore();
+    // roue avant
+    wheel(318, -52, 52, wa);
+    // roue arrière (devant)
+    wheel(112, -52, 52, wa);
+    ctx.restore();
+    // position du bord de déversement (lèvre arrière), en coordonnées écran
+    const lx = px - 16 * Math.cos(-bedA) + 88 * Math.sin(-bedA), ly = py - 16 * Math.sin(-bedA) - 88 * Math.cos(-bedA);
+    return {x: ox + lx * sc, y: gy + bob + ly * sc};
+  }
+  function drawMine(now) {
+    const m = mine, t = (now - m.start) / 1000, dt = Math.min(.05, (now - m.last) / 1000); m.last = now;
+    if (t > 7.6) { mine = null; return; }
+    const sc = m.sc, gy = H * .64, tx = W / 2 - m.tw * .46;
+    let ox, bob = 0, wa;
+    const ease = x => 1 - Math.pow(1 - x, 3);
+    if (t < 1.5) { const k = ease(t / 1.5); ox = -m.tw * 1.1 + (tx + m.tw * 1.1) * k; bob = Math.sin(t * 22) * 2 * (1 - k); }
+    else { ox = tx; bob = t < 1.9 ? Math.sin((t - 1.5) * 18) * 3 * (1 - (t - 1.5) / .4) : 0; }
+    wa = (ox + m.tw * 1.1) / (52 * sc);
+    const bedA = t < 1.9 ? 0 : t < 2.9 ? ease((t - 1.9) / 1) * .95 : .95 + Math.sin(t * 9) * .015;
+    const al = t > 6.6 ? Math.max(0, 1 - (t - 6.6) / 1) : 1;
+    ctx.save(); ctx.globalAlpha = al;
+    // sol
+    ctx.fillStyle = 'rgba(58,49,40,.55)'; ctx.fillRect(0, gy, W, 4);
+    const lip = drawTruck(ox, gy, sc, bedA, wa, bob);
+    // déversement
+    if (t > 2.1 && t < 5.2) for (let i = 0; i < 7; i++) coin(lip.x + (Math.random() - .5) * 30 * sc, lip.y + Math.random() * 20, -(1 + Math.random() * 4), 1 + Math.random() * 3, 10 + Math.random() * 7, false);
+    // tas qui monte par le bas
+    if (t > 2.4) m.level = Math.min(H + 60, m.level + dt * (H + 60) / 3.2);
+    if (m.level > 0) {
+      const surf = x => H - m.level + Math.sin(x * .025 + t * 2) * 10 + Math.sin(x * .061 - t * 3) * 6;
+      ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W + 10; x += 10) ctx.lineTo(x, surf(x) + 8); ctx.lineTo(W, H); ctx.closePath();
+      const g = ctx.createLinearGradient(0, H - m.level, 0, H); g.addColorStop(0, '#f0bf52'); g.addColorStop(1, '#8f5f14');
+      ctx.fillStyle = g; ctx.fill();
+      for (const p of m.pile) {
+        if (p.y < surf(p.x)) continue;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.max(.35, Math.abs(Math.cos(p.ph))), 1);
+        ctx.drawImage(sprite, -p.r, -p.r, p.r * 2, p.r * 2); ctx.restore();
+      }
+      for (let i = 0; i < 14; i++) { const x = (i * 97.3 + t * 13) % W, tw = Math.max(0, Math.sin(t * 7 + i * 2.1)); star(x, surf(x) + 10 + (i % 4) * 30, 4 + 9 * tw, tw * al); }
+    }
+    ctx.restore();
+  }
+  function play(amount, origin) {
+    setup();
+    const a = Number(amount) || 0, o = origin || {x: W / 2, y: H * .7}, now = performance.now();
+    const txt = '+ ' + (a % 1 ? euro(a) : a.toLocaleString('fr-FR') + ' €');
+    if (a < 10) { burst(o.x, o.y, Math.max(1, Math.min(10, Math.round(a))), 11); label = {text: txt, x: o.x, y: o.y - 20, size: 26, float: true, start: now, dur: 1.5}; }
+    else if (a < 50) { burst(o.x, o.y, 45, 15); label = {text: txt, x: o.x, y: o.y - 30, size: 32, float: true, start: now, dur: 1.8}; }
+    else if (a <= 150) { rain(45, 1400, 10, 16); label = {text: txt, x: W / 2, y: H * .4, size: 40, start: now, dur: 2.4}; }
+    else if (a <= 500) { rain(160, 2300, 11, 18); label = {text: txt, x: W / 2, y: H * .4, size: 48, start: now, dur: 3}; }
+    else { startMine(now); label = {text: txt, x: W / 2, y: H * .26, size: 54, start: now + 2600, dur: 4.2}; }
+    if (!raf) raf = requestAnimationFrame(step);
+  }
+  return {play};
+})();
+
 /* ---------- réglages de l'appareil ---------- */
-let SET = Object.assign({name:'', owner:'', repo:'', token:'', keepFilters:false, devId:uid(), lastNew:null}, JSON.parse(localStorage.getItem(LS + 'set') || '{}'));
+let SET = Object.assign({name:'', owner:'', repo:'', token:'', keepFilters:false, saleAnim:true, devId:uid(), lastNew:null}, JSON.parse(localStorage.getItem(LS + 'set') || '{}'));
 function saveSet() { localStorage.setItem(LS + 'set', JSON.stringify(SET)); }
 saveSet();
 const isRemote = () => !!(SET.owner && SET.repo && SET.token);
@@ -399,11 +623,11 @@ function renderHeader() {
   if (!isRemote()) b.textContent = 'Local';
   else if (S.syncState === 'sync') b.textContent = '⟳ Synchro…';
   else if (S.syncState === 'off') { b.textContent = 'Hors ligne' + (n ? ' · ' + n + ' en attente' : ''); b.classList.add('off'); }
-  else if (S.syncState === 'err') { b.textContent = '⚠ Erreur synchro'; b.classList.add('err'); }
+  else if (S.syncState === 'err') { b.innerHTML = ICO.warn + ' Erreur synchro'; b.classList.add('err'); }
   else { b.textContent = n ? n + ' en attente' : '● À jour'; b.classList.add(n ? 'off' : 'ok'); }
   const bn = $('#banner');
   bn.hidden = !S.conflicts.length;
-  if (S.conflicts.length) bn.innerHTML = `<button id="confBtn">⚠ ${S.conflicts.length} différence${S.conflicts.length > 1 ? 's' : ''} à vérifier — toucher pour comparer</button>`;
+  if (S.conflicts.length) bn.innerHTML = `<button id="confBtn">${ICO.warn} ${S.conflicts.length} différence${S.conflicts.length > 1 ? 's' : ''} à vérifier — toucher pour comparer</button>`;
 }
 
 /* ---------- photos ---------- */
@@ -425,7 +649,7 @@ function photoURL(path) {
 }
 const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); loadImg(e.target); } }, {rootMargin:'300px'});
 function hydrate(root) { $$('img[data-ph]', root).forEach(i => { if (photoURLs.has(i.dataset.ph)) i.src = photoURLs.get(i.dataset.ph); else io.observe(i); }); }
-async function loadImg(img) { try { img.src = await photoURL(img.dataset.ph); } catch { img.alt = '⚠'; } }
+async function loadImg(img) { try { img.src = await photoURL(img.dataset.ph); } catch { img.replaceWith(Object.assign(document.createElement('span'), {innerHTML: ICO.warn})); } }
 async function resizeImage(file, max, q) {
   let src;
   try { src = await createImageBitmap(file, {imageOrientation:'from-image'}); }
@@ -503,27 +727,18 @@ function rowHTML(it) {
   const lk = lockOf(it.id), ph = it.photos && it.photos[0];
   const path = ph ? `photos/${ph}_t.jpg` : '';
   const sub = [it.custom?.marque, it.loc].filter(Boolean).join(' · ');
-  return `<div class="row" data-id="${esc(it.id)}"><div class="th">${ph ? `<img data-ph="${path}" ${photoURLs.has(path) ? `src="${photoURLs.get(path)}"` : ''} alt="">` : '🎞'}</div>
-  <div class="rt"><div class="nm">${esc(it.name || '(sans nom)')}${lk ? ` <span class="lk">🔒 ${esc(lk.by)}</span>` : ''}</div>
+  return `<div class="row" data-id="${esc(it.id)}"><div class="th">${ph ? `<img data-ph="${path}" ${photoURLs.has(path) ? `src="${photoURLs.get(path)}"` : ''} alt="">` : ICO.reel}</div>
+  <div class="rt"><div class="nm">${esc(it.name || '(sans nom)')}${lk ? ` <span class="lk">${ICO.lock} ${esc(lk.by)}</span>` : ''}</div>
   ${sub ? `<div class="sb">${esc(sub)}</div>` : ''}
-  <div>${it.cond ? `<span class="b" style="${condStyle(it.cond)}">${esc(condName(it.cond))}</span>` : ''}<span class="b s-${esc(it.status || 'garder')}">${esc(statusName(it.status))}${it.status === 'vendu' && it.price !== '' && it.price != null ? ' · ' + euro(it.price) : ''}</span></div></div></div>`;
+  <div>${it.cond ? `<span class="b" style="${condStyle(it.cond)}">${esc(condName(it.cond))}</span>` : ''}<span class="b s-${esc(it.status || 'garder')}">${esc(statusName(it.status))}${it.status === 'vendu' && it.price !== '' && it.price != null ? ' · ' + euro(it.price) : ''}${it.status === 'vendu' && soldDate(it) ? ' · ' + fmtDay(soldDate(it)) : ''}</span></div></div></div>`;
 }
-function renderList() {
-  const keys = filterKeys(), q = S.q.trim().toLowerCase();
-  let its = Object.values(S.items).filter(it => passFilter(it, keys));
-  if (q) its = its.filter(it => searchText(it).includes(q));
-  const act = activeFilters();
-  $('#fBtn').textContent = act ? 'Filtres ●' : 'Filtres'; $('#fBtn').classList.toggle('act', act);
-  if (!its.length) {
-    $('#list').innerHTML = `<p class="empty">${Object.keys(S.items).length ? 'Aucun élément ne correspond.' : 'Inventaire vide.<br>Touchez + pour ajouter un élément.'}</p>`;
-    return;
-  }
+function groupHTML(its, pre) {
   const byFmt = new Map();
   for (const it of its) { const k = S.cfg.formats.some(f => f.id === it.format) ? it.format : ''; if (!byFmt.has(k)) byFmt.set(k, []); byFmt.get(k).push(it); }
   let h = '';
   for (const fk of [...S.cfg.formats.map(f => f.id), '']) {
     const arr = byFmt.get(fk); if (!arr) continue;
-    const key = 'f:' + fk;
+    const key = pre + fk;
     h += `<details class="fmt" data-k="${esc(key)}" ${S.collapsed.has(key) ? '' : 'open'}><summary><span>${esc(fk ? fmtName(fk) : 'Sans format')}</span><b>${arr.length}</b></summary>`;
     const byCat = new Map();
     for (const it of arr) { const k = catOf(it.cat) ? it.cat : ''; if (!byCat.has(k)) byCat.set(k, []); byCat.get(k).push(it); }
@@ -543,6 +758,34 @@ function renderList() {
     }
     h += '</details>';
   }
+  return h;
+}
+function renderList() {
+  const keys = filterKeys(), q = S.q.trim().toLowerCase();
+  let its = Object.values(S.items).filter(it => passFilter(it, keys));
+  if (q) its = its.filter(it => searchText(it).includes(q));
+  const act = activeFilters();
+  $('#fBtn').textContent = act ? 'Filtres ●' : 'Filtres'; $('#fBtn').classList.toggle('act', act);
+  if (!its.length) {
+    $('#list').innerHTML = `<p class="empty">${Object.keys(S.items).length ? 'Aucun élément ne correspond.' : 'Inventaire vide.<br>Touchez + pour ajouter un élément.'}</p>`;
+    return;
+  }
+  const rest = its.filter(i => i.status !== 'vendu'), sold = its.filter(i => i.status === 'vendu');
+  let h = groupHTML(rest, 'f:');
+  if (sold.length) {
+    const mode = localStorage.getItem(LS + 'soldSort') === 'cat' ? 'cat' : 'date';
+    const tot = sold.reduce((a, i) => a + (Number(i.price) || 0), 0);
+    h += `<details class="fmt sold" data-k="sold" ${S.collapsed.has('sold') ? '' : 'open'}><summary><span>Vendus</span><b>${sold.length} · ${euro(tot)}</b></summary>
+      <div class="seg"><button data-sort="date" class="${mode === 'date' ? 'on' : ''}">Par date</button><button data-sort="cat" class="${mode === 'cat' ? 'on' : ''}">Par catégorie</button></div>`;
+    if (mode === 'cat') h += `<div class="soldcat">${groupHTML(sold, 's:')}</div>`;
+    else {
+      sold.sort((a, b) => soldDate(b).localeCompare(soldDate(a)) || (a.name || '').localeCompare(b.name || '', 'fr'));
+      let cur = null; h += '<div class="cat">';
+      for (const it of sold) { const m = monthLabel(soldDate(it)); if (m !== cur) { cur = m; h += `<h4>${esc(m)}</h4>`; } h += rowHTML(it); }
+      h += '</div>';
+    }
+    h += '</details>';
+  }
   $('#list').innerHTML = h; hydrate($('#list'));
 }
 
@@ -555,6 +798,7 @@ function showSheet(html, actions) {
   hydrate(sheet);
 }
 function hideSheet() {
+  const sm = $('#saleModal'); if (sm) sm.remove();
   sheet.hidden = true; sheet.innerHTML = ''; SA = {};
   if (lockWait) { clearInterval(lockWait); lockWait = null; }
   if (EDIT) abortEdit();
@@ -573,7 +817,7 @@ function itemRows(it) {
     ['Photos', (it.photos || []).length + ' photo(s)', (it.photos || []).join()],
     ['Lieu de stockage', it.loc || '—', it.loc], ['État', condName(it.cond) || '—', it.cond],
     ['Commentaire état', it.condNote || '—', it.condNote], ['Photos état', (it.condPhotos || []).length + ' photo(s)', (it.condPhotos || []).join()],
-    ['Statut', statusName(it.status), it.status], ['Prix vendu', it.status === 'vendu' ? euro(it.price) : '—', it.status === 'vendu' ? it.price : '']
+    ['Statut', statusName(it.status), it.status], ['Prix vendu', it.status === 'vendu' ? euro(it.price) : '—', it.status === 'vendu' ? it.price : ''], ['Date de vente', it.status === 'vendu' ? fmtDay(soldDate(it)) || '—' : '—', it.status === 'vendu' ? it.soldAt : '']
   ];
   for (const f of S.cfg.fields) { const v = it.custom?.[f.id]; rows.push([f.label, fmtVal(f, v), f.type === 'bool' ? !!v : v]); }
   return rows.map(([l, v, k]) => ({l, v, k: k == null ? '' : String(k)}));
@@ -590,12 +834,12 @@ function openItem(id) {
   h += kv('Lieu', it.loc || '—') + kv('État', condName(it.cond) || '—');
   if (it.condNote) h += kv('Commentaire', it.condNote);
   h += '</dl>' + gal(it.condPhotos) + '<dl>';
-  h += kv('Statut', statusName(it.status) + (it.status === 'vendu' ? ' — ' + euro(it.price) : ''));
+  h += kv('Statut', statusName(it.status) + (it.status === 'vendu' ? ' — ' + euro(it.price) + (soldDate(it) ? ' le ' + fmtDay(soldDate(it)) : '') : ''));
   for (const f of fieldsFor(it.cat)) { const v = it.custom?.[f.id]; if (f.type !== 'bool' && (v === undefined || v === null || v === '')) continue; h += kv(f.label, fmtVal(f, v)); }
   h += '</dl>';
   const hist = (it.hist || []).slice(-15).reverse();
   if (hist.length) h += `<div class="hist"><b>Historique</b>${hist.map(x => `<div>${esc(fmtDate(x.at))} — <b>${esc(x.by)}</b> : ${esc(x.what)}</div>`).join('')}</div>`;
-  h += `</div><div class="sh-foot">${lk ? `<p class="warn">🔒 En cours de modification par ${esc(lk.by)}</p>` : ''}<button class="pri" data-a="edit">Modifier</button></div>`;
+  h += `</div><div class="sh-foot">${lk ? `<p class="warn">${ICO.lock} En cours de modification par ${esc(lk.by)}</p>` : ''}<button class="pri" data-a="edit">Modifier</button></div>`;
   showSheet(h, {close: closeSheet, edit: () => startEdit(id)});
 }
 
@@ -619,7 +863,7 @@ async function startEdit(id) {
 function showLocked(id, lk) {
   const name = S.items[id]?.name || '';
   showSheet(`<div class="sh-top"><button class="x" data-a="close">✕</button><h2>${esc(name)}</h2></div><div class="sh-body">
-    <p style="font-size:40px;text-align:center;margin:30px 0 0">🔒</p>
+    <p class="lockbig">${ICO.lock}</p>
     <p style="text-align:center">Cette fiche est en cours de modification par <b>${esc(lk ? lk.by : 'un autre utilisateur')}</b>.</p>
     <p class="mut" style="text-align:center">Elle se libère au plus tard 20 secondes après qu’il a fini. Nouvel essai automatique…</p></div>
     <div class="sh-foot"><button data-a="close">Fermer</button></div>`, {close: closeSheet});
@@ -672,7 +916,7 @@ function renderForm() {
   <label>Commentaire<textarea name="condNote" rows="2">${esc(d.condNote)}</textarea></label>
   <div class="lbl">Photo de l’état (facultatif)</div>${photoEditor('condPhotos', d.condPhotos)}</fieldset>
   <fieldset><legend>Statut</legend><select name="status" data-re>${opt(STATUSES, d.status)}</select>
-  ${d.status === 'vendu' ? `<label>Prix vendu (€)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(d.price)}"></label>` : ''}</fieldset>
+  ${d.status === 'vendu' ? `<label>Prix vendu (€)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(d.price)}"></label><label>Date de vente<input name="soldAt" type="date" value="${esc(d.soldAt || '')}"></label>` : ''}</fieldset>
   ${fieldsFor(d.cat).map(f => fieldInput(f, d.custom[f.id])).join('')}
   </form>${!EDIT.isNew ? '<button class="danger" data-a="del">Supprimer cet élément</button>' : ''}</div>
   <div class="sh-foot"><button data-a="cancel">Annuler</button><button class="pri" data-a="save">Enregistrer</button></div>`;
@@ -688,6 +932,7 @@ function collectForm() {
   d.loc = (val('loc') ?? d.loc).trim(); d.cond = val('cond') ?? d.cond; d.condNote = val('condNote') ?? d.condNote;
   d.status = val('status') ?? d.status;
   if (el.price) d.price = el.price.value;
+  if (el.soldAt) d.soldAt = el.soldAt.value;
   for (const f of fieldsFor(oldCat)) {
     const e = el['cf_' + f.id]; if (!e) continue;
     d.custom[f.id] = f.type === 'bool' ? e.checked : (f.type === 'number' ? (e.value === '' ? '' : Number(e.value)) : e.value);
@@ -715,6 +960,26 @@ function removePhoto(btn) {
   else EDIT.removed.push(id);
   renderForm();
 }
+function openSaleModal(prev) {
+  const d = EDIT.draft;
+  const m = document.createElement('div'); m.id = 'saleModal'; m.className = 'modal';
+  m.innerHTML = `<div class="mcard"><h3>Vendu</h3>
+    <label>Date de vente<input type="date" id="smDate" value="${esc(d.soldAt || today())}"></label>
+    <label>Montant<div class="eur"><input type="number" id="smAmt" inputmode="decimal" step="0.01" min="0" placeholder="0" value="${d.price !== '' && d.price != null ? esc(d.price) : ''}"><span>€</span></div></label>
+    <button class="pri big" id="smOk">Valider</button><button class="link" id="smNo">Annuler</button></div>`;
+  document.body.append(m);
+  setTimeout(() => { const i = $('#smAmt'); if (i) i.focus(); }, 60);
+  $('#smNo').onclick = () => { m.remove(); const s = $('#ef [name=status]', sheet); if (s) s.value = prev; };
+  $('#smOk').onclick = async () => {
+    const v = $('#smAmt').value.replace(',', '.');
+    if (v === '' || isNaN(+v) || +v < 0) { toast('Indiquez le montant'); return; }
+    const r = $('#smOk').getBoundingClientRect();
+    collectForm(); d.status = 'vendu'; d.price = Number(v); d.soldAt = $('#smDate').value || today();
+    m.remove();
+    if (SET.saleAnim !== false) FX.play(d.price, {x: r.left + r.width / 2, y: r.top + r.height / 2});
+    await saveEdit();
+  };
+}
 function endEdit() { const e = EDIT; EDIT = null; if (!e) return; clearInterval(e.renew); if (e.locked) writeLock(e.id, false).catch(() => {}); }
 function abortEdit() { if (!EDIT) return; for (const p of EDIT.newPhotos) { idb.del('photos', `photos/${p}.jpg`).catch(() => {}); idb.del('photos', `photos/${p}_t.jpg`).catch(() => {}); } endEdit(); }
 function cancelEdit() { const id = EDIT && !EDIT.isNew ? EDIT.id : null; abortEdit(); if (id && S.items[id]) openItem(id); else closeSheet(); }
@@ -730,7 +995,7 @@ async function saveEdit() {
   const d = EDIT.draft;
   d.name = (d.name || '').trim();
   if (!d.name) { toast('Le nom est obligatoire'); return; }
-  if (d.status !== 'vendu') d.price = ''; else d.price = d.price === '' || d.price == null ? '' : Number(d.price);
+  if (d.status !== 'vendu') { d.price = ''; d.soldAt = ''; } else { d.price = d.price === '' || d.price == null ? '' : Number(d.price); if (!d.soldAt) d.soldAt = today(); }
   const old = EDIT.isNew ? null : S.items[EDIT.id];
   const changes = old ? diffLabels(old, d) : ['Création'];
   if (old && !changes.length) { endEdit(); closeSheet(); return; }
@@ -846,7 +1111,7 @@ function cfgChange(fn, rerender = true) {
 function listEditor(kind, arr, nameKey = 'name') {
   return arr.map((x, i) => `<div class="er"><input data-ren="${esc(kind)}" data-id="${esc(x.id)}" value="${esc(x[nameKey])}">
     <button data-act="up" data-k="${esc(kind)}" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="${esc(kind)}" data-i="${i}" ${i < arr.length - 1 ? '' : 'disabled'}>▼</button>
-    <button data-act="rm" data-k="${esc(kind)}" data-id="${esc(x.id)}">🗑</button></div>`).join('') +
+    <button data-act="rm" data-k="${esc(kind)}" data-id="${esc(x.id)}">${ICO.trash}</button></div>`).join('') +
     `<div class="er"><input data-addin="${esc(kind)}" placeholder="Ajouter…"><button data-act="add" data-k="${esc(kind)}">＋</button></div>`;
 }
 function renderSettings() {
@@ -861,16 +1126,18 @@ function renderSettings() {
     <div class="btns"><button data-act="test">Tester la connexion</button><button data-act="syncnow">Synchroniser</button></div>
     ${isRemote() ? `<button data-act="invite" style="width:100%">Partager le lien d’invitation</button><p class="mut small">Ce lien contient la clé d’accès : envoyez-le seulement aux personnes de confiance.</p>` : ''}`);
   h += sec('Affichage', `<label class="chk"><input type="checkbox" data-set="keepFilters" ${SET.keepFilters ? 'checked' : ''}> Garder les filtres à la réouverture de l’appli</label>
-    <p class="mut small">Décoché : tous les filtres reviennent cochés à chaque ouverture.</p>`);
+    <p class="mut small">Décoché : tous les filtres reviennent cochés à chaque ouverture.</p>
+    ${localStorage.getItem(LS + 'egg') ? `<label class="chk"><input type="checkbox" data-set="saleAnim" ${SET.saleAnim !== false ? 'checked' : ''}> Animation lors d’une vente</label>
+    <div class="lbl">Essayer l’animation</div><div class="btns">${[5, 30, 100, 300, 800].map(v => `<button data-act="fx" data-v="${v}">${v} €</button>`).join('')}</div>` : ''}`);
   h += sec('Formats <small>(ordre d’affichage de la liste)</small>', listEditor('formats', c.formats));
   h += sec('Catégories', c.cats.map((x, i) => `<div class="card">${`<div class="er"><input data-ren="cats" data-id="${esc(x.id)}" value="${esc(x.name)}" style="font-weight:600">
-      <button data-act="up" data-k="cats" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="cats" data-i="${i}" ${i < c.cats.length - 1 ? '' : 'disabled'}>▼</button><button data-act="rm" data-k="cats" data-id="${esc(x.id)}">🗑</button></div>`}
+      <button data-act="up" data-k="cats" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="cats" data-i="${i}" ${i < c.cats.length - 1 ? '' : 'disabled'}>▼</button><button data-act="rm" data-k="cats" data-id="${esc(x.id)}">${ICO.trash}</button></div>`}
       <label>Groupe (facultatif)<input data-grp="${esc(x.id)}" value="${esc(x.group)}" placeholder="ex. Éclairage"></label>
       <div class="lbl">Sous-catégories</div><div class="subs">${listEditor('subs:' + x.id, x.subs)}</div></div>`).join('') +
     `<div class="er"><input data-addin="cats" placeholder="Nouvelle catégorie…"><button data-act="add" data-k="cats">＋</button></div>`);
   h += sec('Champs supplémentaires', `<p class="mut small">Aucune catégorie cochée = le champ apparaît partout.</p>` + c.fields.map((f, i) => `<div class="card">
       <div class="er"><input data-ren="fields" data-id="${esc(f.id)}" value="${esc(f.label)}" style="font-weight:600">
-      <button data-act="up" data-k="fields" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="fields" data-i="${i}" ${i < c.fields.length - 1 ? '' : 'disabled'}>▼</button><button data-act="rm" data-k="fields" data-id="${esc(f.id)}">🗑</button></div>
+      <button data-act="up" data-k="fields" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="fields" data-i="${i}" ${i < c.fields.length - 1 ? '' : 'disabled'}>▼</button><button data-act="rm" data-k="fields" data-id="${esc(f.id)}">${ICO.trash}</button></div>
       <label>Type<select data-ftype="${esc(f.id)}">${Object.entries(FIELD_TYPES).map(([k, v]) => `<option value="${k}" ${k === f.type ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       ${f.type === 'select' ? `<label>Choix (séparés par des virgules)<input data-fopt="${esc(f.id)}" value="${esc((f.options || []).join(', '))}"></label>` : ''}
       <div class="cats">${c.cats.map(x => `<label><input type="checkbox" data-fcatf="${esc(f.id)}" data-cid="${esc(x.id)}" ${f.cats.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></div>`).join('') +
@@ -885,7 +1152,7 @@ function renderSettings() {
     ${S.newVersion ? `<p class="ok">Nouvelle version ${esc(S.newVersion)} disponible.</p><button data-act="install" class="pri" style="width:100%;margin-bottom:8px">Installer</button>` : ''}
     <button data-act="checkupd" style="width:100%">Rechercher une mise à jour</button>`);
   h += sec('Cet appareil', `<button data-act="wipe" class="danger" style="margin-top:6px">Effacer les données de cet appareil</button><p class="mut small">Les données en ligne ne sont pas touchées.</p>`);
-  h += `<p class="ver">Inventaire Ciné — version ${APP_VERSION}</p>`;
+  h += `<p class="ver" id="verTap">Inventaire Ciné — version ${APP_VERSION}</p>`;
   $('#v-set').innerHTML = h;
 }
 function bindSettings() {
@@ -907,7 +1174,13 @@ function bindSettings() {
     else if (ds.fcatf) cfgChange(c => { const f = c.fields.find(x => x.id === ds.fcatf); f.cats = t.checked ? [...new Set([...f.cats, ds.cid])] : f.cats.filter(x => x !== ds.cid); }, false);
     else if (t.id === 'importFile') importFile(t);
   });
+  let taps = 0, tapT = 0;
   root.addEventListener('click', async e => {
+    if (e.target.closest('#verTap')) {
+      const n = Date.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n;
+      if (taps >= 7 && !localStorage.getItem(LS + 'egg')) { localStorage.setItem(LS + 'egg', '1'); renderSettings(); toast('Option secrète débloquée (section Affichage)', 3500); FX.play(30, {x: e.clientX, y: e.clientY}); }
+      return;
+    }
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, k = b.dataset.k;
     if (a === 'up' || a === 'down') cfgChange(c => { const arr = getArr(c, k), i = +b.dataset.i, j = a === 'up' ? i - 1 : i + 1; [arr[i], arr[j]] = [arr[j], arr[i]]; });
@@ -930,6 +1203,7 @@ function bindSettings() {
     else if (a === 'export') exportData();
     else if (a === 'checkupd') checkUpdate(true);
     else if (a === 'install') installUpdate();
+    else if (a === 'fx') { const r = b.getBoundingClientRect(); FX.play(+b.dataset.v, {x: r.left + r.width / 2, y: r.top + r.height / 2}); }
     else if (a === 'wipe') {
       if (!confirm('Effacer toutes les données de cet appareil (fiches, réglages, clé) ?' + (pendingCount() ? '\nAttention : des modifications ne sont pas encore envoyées.' : ''))) return;
       await idb.clear('kv'); await idb.clear('photos'); localStorage.clear(); location.reload();
@@ -1055,7 +1329,7 @@ function bindUI() {
     else if (ds.fg) toggleKeys(S.cfg.cats.filter(c => (c.group || '') === ds.fg).flatMap(catKeys), t.checked);
     saveFilters(); renderFilters(); renderList();
   });
-  $('#list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) openItem(r.dataset.id); });
+  $('#list').addEventListener('click', e => { const sb = e.target.closest('[data-sort]'); if (sb) { localStorage.setItem(LS + 'soldSort', sb.dataset.sort); renderList(); return; } const r = e.target.closest('.row'); if (r) openItem(r.dataset.id); });
   $('#list').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.k) { if (d.open) S.collapsed.delete(d.dataset.k); else S.collapsed.add(d.dataset.k); } }, true);
   $('#syncBtn').onclick = () => { if (!isRemote()) { setView('set'); toast('Réglez la synchronisation ici'); return; } if (S.syncState === 'err') toast(S.syncErr, 4000); sync(); };
   $('#banner').addEventListener('click', openConflicts);
@@ -1067,6 +1341,7 @@ function bindUI() {
   });
   sheet.addEventListener('change', e => {
     if (!EDIT) return;
+    if (e.target.name === 'status' && e.target.value === 'vendu' && EDIT.draft.status !== 'vendu') { openSaleModal(EDIT.draft.status); return; }
     if (e.target.dataset.add) addPhotos(e.target);
     else if (e.target.hasAttribute('data-re')) { collectForm(); renderForm(); }
   });
@@ -1099,6 +1374,8 @@ async function init() {
   sync();
   checkUpdate(false);
 }
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, {passive:false});
 init();
 </script>
 </body>
