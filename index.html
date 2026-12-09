@@ -71,12 +71,15 @@ small{color:var(--mut);font-weight:400}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:16}
 nav button{flex:1;border:0;border-radius:0;background:none;padding:14px 4px;color:var(--mut)}
 nav button.on{color:var(--acc);font-weight:600}
-#sheet{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
-.sh-top{flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+/* la fiche s'affiche dans la page elle-même (plus de zone qui défile dans une couche fixe : Safari iPhone la peignait à moitié) */
+#sheet{position:relative;min-height:100vh;background:var(--bg)}
+body.sh-open{padding-bottom:0}
+body.sh-open>header,body.sh-open>main,body.sh-open>#fab,body.sh-open>#tabs{display:none!important}
+.sh-top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 .sh-top h2{font-size:18px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .x{padding:6px 12px}
-.sh-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 16px 30px}
-.sh-foot{flex:none;display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:wrap}
+.sh-body{padding:6px 16px calc(110px + env(safe-area-inset-bottom))}
+.sh-foot{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:wrap}
 .sh-foot button{flex:1}
 .sh-foot p{width:100%;margin:0 0 4px}
 .gal{display:flex;gap:8px;overflow-x:auto;padding:10px 0}
@@ -160,7 +163,7 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 'use strict';
 /* ====== Inventaire Ciné ======
    Pour publier une nouvelle version : changer APP_VERSION ici, CACHE dans sw.js et version.json (même numéro). */
-const APP_VERSION = '1.0.9';
+const APP_VERSION = '1.0.10';
 const LOCK_MS = 20000, RENEW_MS = 8000, POLL_MS = 20000, UPD_MS = 12 * 3600 * 1000;
 const LS = 'invc_';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -365,7 +368,7 @@ const FX = (() => {
     // moment sûr pour changer d'écran : quand l'or couvre tout (inondation) ou quand le montant a disparu
     if (safe && (safe.mine ? lvl >= H + 30 || !mine : !label)) { safe.res(); safe = null; }
     if (parts.length || rains.length || label || mine) raf = requestAnimationFrame(step);
-    else { cv.hidden = true; cv.style.opacity = 1; if (safe) { safe.res(); safe = null; } }
+    else { cv.hidden = true; cv.style.opacity = 1; cv.width = cv.height = 0; W = H = 0; if (safe) { safe.res(); safe = null; } }   // libère la mémoire du canevas
   }
   function play(amount, origin) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -788,9 +791,14 @@ function renderList() {
 /* ---------- feuille (fiche, formulaire…) ---------- */
 const sheet = $('#sheet');
 let SA = {}, sheetOpen = false, ignorePop = false, lockWait = null, EDIT = null;
-function showSheet(html, actions) {
+let listScroll = 0;
+try { history.scrollRestoration = 'manual'; } catch {}
+function showSheet(html, actions, keepScroll) {
   CHECK = null;
+  const y = scrollY;
+  if (!document.body.classList.contains('sh-open')) { listScroll = y; document.body.classList.add('sh-open'); }
   sheet.innerHTML = html; SA = actions || {}; sheet.hidden = false;
+  scrollTo(0, keepScroll ? y : 0);
   if (!sheetOpen) { sheetOpen = true; history.pushState({sh:1}, ''); }
   hydrate(sheet);
 }
@@ -798,6 +806,7 @@ function hideSheet() {
   CHECK = null;
   const sm = $('#saleModal'); if (sm) sm.remove();
   sheet.hidden = true; sheet.innerHTML = ''; SA = {};
+  if (document.body.classList.contains('sh-open')) { document.body.classList.remove('sh-open'); scrollTo(0, listScroll); }
   if (lockWait) { clearInterval(lockWait); lockWait = null; }
   if (EDIT) abortEdit();
 }
@@ -903,7 +912,6 @@ function renderForm() {
   const d = EDIT.draft, c = catOf(d.cat);
   const opt = (arr, sel, empty) => (empty != null ? `<option value="">${empty}</option>` : '') + arr.map(o => `<option value="${esc(o.id)}" ${o.id === sel ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
   const locs = [...new Set(liveItems().map(i => i.loc).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-  const st = $('.sh-body', sheet)?.scrollTop || 0;
   const h = `<div class="sh-top"><button class="x" data-a="cancel">✕</button><h2>${EDIT.isNew ? 'Nouvel élément' : 'Modifier'}</h2></div><div class="sh-body"><form id="ef" onsubmit="return false">
   ${!EDIT.isNew && !EDIT.locked && !EDIT.checking && isRemote() ? '<p class="warn small">Hors connexion : fiche non verrouillée. Les différences éventuelles seront proposées à la synchro.</p>' : ''}
   <label>Nom *<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
@@ -920,8 +928,7 @@ function renderForm() {
   ${fieldsFor(d.cat).map(f => fieldInput(f, d.custom[f.id])).join('')}
   </form>${!EDIT.isNew ? '<button class="danger" data-a="del">Supprimer cet élément</button>' : ''}</div>
   <div class="sh-foot"><button data-a="cancel">Annuler</button><button class="pri" data-a="save">Enregistrer</button></div>`;
-  showSheet(h, {cancel: cancelEdit, save: saveEdit, del: deleteItem});
-  const b = $('.sh-body', sheet); if (b) b.scrollTop = st;
+  showSheet(h, {cancel: cancelEdit, save: saveEdit, del: deleteItem}, !!EDIT.shown); EDIT.shown = true;
 }
 function collectForm() {
   const fm = $('#ef', sheet); if (!fm || !EDIT) return;
