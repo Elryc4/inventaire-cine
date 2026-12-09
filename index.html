@@ -17,6 +17,7 @@ html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui
 body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 button{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
 button:active{opacity:.75}
+button:disabled{opacity:.4}
 .pri{background:var(--acc);color:#1b1408;border-color:var(--acc);font-weight:600}
 .danger{color:var(--bad);border-color:#6a2f28;background:none;width:100%;margin-top:18px}
 input,select,textarea{font:inherit;width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:4px}
@@ -131,7 +132,13 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 .eur span{font-size:24px;color:var(--acc);font-weight:700}
 .big{width:100%;padding:14px;font-size:18px;margin-top:10px;box-shadow:0 4px 18px #e3a83f55}
 .link{width:100%;background:none;border:0;color:var(--mut);font-size:14px;margin-top:4px}
-#fx{position:fixed;inset:0;width:100%;height:100%;z-index:90;pointer-events:none}
+#fx{position:fixed;top:0;left:0;z-index:90;pointer-events:none}
+.trow{display:flex;gap:8px;align-items:center;padding:8px;border-radius:10px;background:var(--card2);margin:6px 0}
+.trow button{padding:7px 10px;font-size:14px;flex:none}
+.trash>summary{color:var(--mut)}
+#sheet.checking .sh-body{opacity:.45;filter:grayscale(.6)}
+#sheet.checking .padd{pointer-events:none}
+#sheet.checking .sh-top h2{color:var(--mut)}
 .ver{text-align:center;color:var(--mut);font-size:13px;margin:22px 0}
 </style>
 </head>
@@ -156,7 +163,7 @@ tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
 'use strict';
 /* ====== Inventaire Ciné ======
    Pour publier une nouvelle version : changer APP_VERSION ici, CACHE dans sw.js et version.json (même numéro). */
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const LOCK_MS = 20000, RENEW_MS = 8000, POLL_MS = 20000, UPD_MS = 12 * 3600 * 1000;
 const LS = 'invc_';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -227,8 +234,8 @@ const FX = (() => {
   }
   function setup() {
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'fx'; document.body.append(cv); ctx = cv.getContext('2d'); makeSprite(); }
-    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr; cv.hidden = false;
+    dpr = Math.min(2, devicePixelRatio || 1); W = document.documentElement.clientWidth || innerWidth; H = innerHeight;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.hidden = false;
   }
   const coin = (x, y, vx, vy, r, rain) => parts.push({x, y, vx, vy, r, rain, ph: Math.random() * 6.3, sp: (Math.random() * .22 + .1) * (Math.random() < .5 ? -1 : 1), rot: (Math.random() - .5) * .8});
   function burst(x, y, n, p) { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.15, v = p * (.55 + Math.random() * .6); coin(x, y, Math.cos(a) * v, Math.sin(a) * v, 9 + Math.random() * 7, false); } }
@@ -295,84 +302,108 @@ const FX = (() => {
   }
   /* --- gros tombereau de mine (> 500 €) --- */
   function startMine(now) {
-    const tw = Math.min(W * .94, 470), sc = tw / 400, pile = [];
+    const tw = Math.min(W * .96, 480), sc = tw / 415, pile = [];
     for (let y = H + 10; y > -40; y -= 17) for (let x = -10; x < W + 20; x += 24) pile.push({x: x + Math.random() * 14, y: y + Math.random() * 8, r: 11 + Math.random() * 5, ph: Math.random() * 6.3, rot: Math.random() * 6.3});
     mine = {start: now, sc, tw, pile, level: 0, last: now};
   }
-  function wheel(x, y, r, ang) {
+  function tire(x, y, r, ang, back) {
     ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = '#16120e'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
-    ctx.save(); ctx.rotate(ang); ctx.fillStyle = '#2b241d';
-    for (let i = 0; i < 16; i++) { ctx.rotate(Math.PI / 8); ctx.fillRect(r * .8, -r * .07, r * .2, r * .14); }
-    ctx.fillStyle = '#c98f2c'; ctx.beginPath(); ctx.arc(0, 0, r * .48, 0, 7); ctx.fill();
-    ctx.fillStyle = '#8f5f14'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.arc(r * .32, 0, r * .05, 0, 7); ctx.fill(); }
-    ctx.fillStyle = '#3a3128'; ctx.beginPath(); ctx.arc(0, 0, r * .16, 0, 7); ctx.fill();
-    ctx.restore(); ctx.restore();
-  }
-  function drawTruck(ox, gy, sc, bedA, wa, bob) {
-    ctx.save(); ctx.translate(ox, gy + bob); ctx.scale(sc, sc);
-    const Y = '#e3a83f', Yd = '#b07a1f', D = '#2a241c', K = '#16120e';
-    // roue arrière jumelée (derrière)
-    wheel(102, -52, 52, wa + .4);
-    // châssis
-    ctx.fillStyle = D; ctx.fillRect(30, -120, 345, 34);
-    ctx.fillStyle = K; ctx.fillRect(60, -98, 260, 10);
-    // vérin de levage
-    const px = 34, py = -122, hx = 150, hy = -36;
-    const bx = px + hx * Math.cos(-bedA) - hy * Math.sin(-bedA), by = py + hx * Math.sin(-bedA) + hy * Math.cos(-bedA);
-    ctx.strokeStyle = '#8a8172'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(150, -104); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.strokeStyle = '#c9c0b0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(150, -104); ctx.lineTo((150 + bx) / 2, (-104 + by) / 2); ctx.stroke();
-    // avant : pare-chocs, calandre, pont, cabine, échelle
-    ctx.fillStyle = Y; ctx.fillRect(300, -168, 92, 64);
-    ctx.fillStyle = K; for (let i = 0; i < 5; i++) ctx.fillRect(370, -160 + i * 11, 18, 6);
-    ctx.fillStyle = '#fff2c2'; ctx.fillRect(381, -112, 10, 7);
-    ctx.fillStyle = Y; ctx.fillRect(292, -172, 104, 8);
-    ctx.fillStyle = Y; ctx.fillRect(304, -232, 64, 60);
-    ctx.fillStyle = '#34424c'; ctx.fillRect(314, -224, 46, 28);
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(318, -224); ctx.lineTo(332, -224); ctx.lineTo(318, -204); ctx.fill();
-    ctx.strokeStyle = D; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(296, -194); ctx.lineTo(396, -194); ctx.moveTo(300, -194); ctx.lineTo(300, -172); ctx.moveTo(392, -194); ctx.lineTo(392, -172); ctx.stroke();
-    ctx.strokeStyle = D; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(398, -104); ctx.lineTo(372, -170); ctx.moveTo(408, -104); ctx.lineTo(382, -170);
-    for (let i = 0; i < 6; i++) { const t = i / 5; ctx.moveTo(398 - 26 * t, -104 - 66 * t); ctx.lineTo(408 - 26 * t, -104 - 66 * t); } ctx.stroke();
-    // benne (pivot à l'arrière)
-    ctx.save(); ctx.translate(px, py); ctx.rotate(-bedA);
-    if (bedA < .05) { // chargement d'or visible
-      ctx.fillStyle = '#e3a83f'; ctx.beginPath(); ctx.moveTo(-8, -86); ctx.quadraticCurveTo(110, -150, 250, -96); ctx.fill();
-      for (let i = 0; i < 18; i++) ctx.drawImage(sprite, 4 + i * 13, -112 + Math.sin(i * 1.7) * 9 + Math.abs(i - 9) * 2.2, 20, 20);
+    ctx.fillStyle = back ? '#0a0807' : '#141110'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.save(); ctx.rotate(ang); ctx.fillStyle = back ? '#14110f' : '#2a241f';
+    for (let i = 0; i < 24; i++) { ctx.rotate(Math.PI / 12); ctx.beginPath(); ctx.moveTo(r * .84, -r * .06); ctx.lineTo(r, -r * .1); ctx.lineTo(r, r * .03); ctx.lineTo(r * .84, r * .06); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = back ? '#181412' : '#302924'; ctx.lineWidth = r * .05; ctx.beginPath(); ctx.arc(0, 0, r * .73, 0, 7); ctx.stroke();
+    if (!back) {
+      const g = ctx.createRadialGradient(-r * .15, -r * .15, r * .05, 0, 0, r * .54); g.addColorStop(0, '#a39a8a'); g.addColorStop(1, '#4b443b');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * .54, 0, 7); ctx.fill();
+      ctx.save(); ctx.rotate(ang); ctx.fillStyle = '#2b2621';
+      for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI / 7); ctx.beginPath(); ctx.arc(r * .38, 0, r * .035, 0, 7); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = '#c98f2c'; ctx.beginPath(); ctx.arc(0, 0, r * .22, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3a3128'; ctx.beginPath(); ctx.arc(0, 0, r * .09, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = Y; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-16, -88); ctx.lineTo(262, -98); ctx.lineTo(262, -4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = Y; ctx.fillRect(250, -114, 92, 14); // casquette au-dessus de la cabine
-    ctx.fillStyle = Yd; for (let i = 0; i < 6; i++) ctx.fillRect(20 + i * 40, -90, 7, 84);
-    ctx.fillStyle = Yd; ctx.fillRect(-16, -94, 278, 8);
-    ctx.fillStyle = Yd; ctx.fillRect(250, -102, 92, 4);
     ctx.restore();
-    // roue avant
-    wheel(318, -52, 52, wa);
-    // roue arrière (devant)
-    wheel(112, -52, 52, wa);
+  }
+  // benne (unités camion : sol = 0, pivot à l'arrière)
+  const BED = [[95,-120],[22,-150],[10,-164],[34,-228],[294,-238],[298,-272],[396,-272],[396,-260],[306,-256],[300,-160],[205,-122]];
+  const PIV = [95, -120];
+  const rotPt = (p, a) => { const dx = p[0] - PIV[0], dy = p[1] - PIV[1], c = Math.cos(-a), s = Math.sin(-a); return [PIV[0] + dx * c - dy * s, PIV[1] + dx * s + dy * c]; };
+  const seg = (p, q) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
+  function drawTruck(ox, gy, sc, bedA, wa, bob) {
+    const Y = '#e3a83f', Yl = '#f6cf78', Yd = '#a8701a', D = '#2a241c', K = '#14110e';
+    ctx.save(); ctx.translate(ox, gy); ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(210, 2, 215, 11, 0, 0, 7); ctx.fill();
+    ctx.translate(0, bob / sc);
+    tire(124, -64, 64, wa + .3, true);
+    ctx.fillStyle = D; ctx.fillRect(48, -134, 334, 30);
+    ctx.fillStyle = K; ctx.fillRect(168, -106, 96, 18);
+    ctx.fillStyle = '#3d352c'; ctx.fillRect(48, -134, 334, 5);
+    const hb = rotPt([218, -127], bedA);
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#5d564b'; ctx.lineWidth = 15; seg([192, -114], hb);
+    ctx.strokeStyle = '#ddd5c4'; ctx.lineWidth = 7; seg([(192 + hb[0]) / 2, (-114 + hb[1]) / 2], hb);
+    let g = ctx.createLinearGradient(0, -204, 0, -100); g.addColorStop(0, Yl); g.addColorStop(1, Yd);
+    ctx.fillStyle = g; ctx.fillRect(328, -204, 66, 102);
+    ctx.fillStyle = K; ctx.fillRect(350, -194, 40, 78);
+    ctx.fillStyle = '#3a3128'; for (let i = 0; i < 9; i++) ctx.fillRect(352, -190 + i * 8.4, 36, 3.4);
+    ctx.fillStyle = '#fff4cc'; ctx.fillRect(385, -112, 10, 8); ctx.fillRect(385, -202, 8, 6);
+    ctx.save(); ctx.beginPath(); ctx.rect(328, -104, 70, 11); ctx.clip(); ctx.fillStyle = K; ctx.fillRect(328, -104, 70, 11);
+    ctx.fillStyle = Y; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.moveTo(326 + i * 10, -93); ctx.lineTo(333 + i * 10, -104); ctx.lineTo(338 + i * 10, -104); ctx.lineTo(331 + i * 10, -93); ctx.fill(); }
     ctx.restore();
-    // position du bord de déversement (lèvre arrière), en coordonnées écran
-    const lx = px - 16 * Math.cos(-bedA) + 88 * Math.sin(-bedA), ly = py - 16 * Math.sin(-bedA) - 88 * Math.cos(-bedA);
-    return {x: ox + lx * sc, y: gy + bob + ly * sc};
+    ctx.fillStyle = Yd; ctx.fillRect(248, -210, 152, 8);
+    ctx.strokeStyle = D; ctx.lineWidth = 3; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(372, -210); ctx.lineTo(372, -236); ctx.lineTo(400, -236); ctx.lineTo(400, -210); ctx.moveTo(386, -236); ctx.lineTo(386, -210); ctx.stroke();
+    g = ctx.createLinearGradient(0, -258, 0, -210); g.addColorStop(0, Yl); g.addColorStop(1, Y);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(304, -210); ctx.lineTo(304, -257); ctx.lineTo(358, -257); ctx.lineTo(368, -210); ctx.fill();
+    ctx.fillStyle = '#25323c'; ctx.beginPath(); ctx.moveTo(312, -217); ctx.lineTo(312, -249); ctx.lineTo(352, -249); ctx.lineTo(359, -217); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.moveTo(316, -249); ctx.lineTo(329, -249); ctx.lineTo(316, -228); ctx.fill();
+    ctx.strokeStyle = Yd; ctx.lineWidth = 2.5; seg([333, -249], [333, -217]);
+    ctx.fillStyle = K; ctx.fillRect(298, -246, 4, 18);
+    ctx.strokeStyle = '#3a3128'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(402, -58); ctx.lineTo(344, -204); ctx.moveTo(414, -58); ctx.lineTo(356, -204);
+    for (let i = 0; i < 10; i++) { const t = i / 9; ctx.moveTo(402 - 58 * t, -58 - 146 * t); ctx.lineTo(414 - 58 * t, -58 - 146 * t); }
+    ctx.stroke();
+    const P = BED.map(p => rotPt(p, bedA));
+    if (bedA < .03) {
+      ctx.fillStyle = '#d4952b'; ctx.beginPath(); ctx.moveTo(36, -227); ctx.quadraticCurveTo(165, -300, 292, -236); ctx.fill();
+      for (let i = 0; i < 23; i++) ctx.drawImage(sprite, 38 + i * 11, -250 - Math.sin(i / 22 * Math.PI) * 26 + (i * 7) % 6, 18, 18);
+    }
+    const ys = P.map(p => p[1]);
+    g = ctx.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys)); g.addColorStop(0, Yl); g.addColorStop(.45, Y); g.addColorStop(1, Yd);
+    ctx.fillStyle = g; ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = Yd; ctx.lineWidth = 2; ctx.stroke();
+    const topY = x => -228 - (x - 34) / 260 * 10 + 7;
+    const botY = x => x < 95 ? -150 + (x - 22) / 73 * 30 - 7 : x < 205 ? -128 : -122 - (x - 205) / 95 * 38 - 6;
+    ctx.strokeStyle = 'rgba(150,95,20,.85)'; ctx.lineWidth = 6;
+    for (let x = 58; x <= 286; x += 38) seg(rotPt([x, topY(x)], bedA), rotPt([x, botY(x)], bedA));
+    ctx.strokeStyle = Yd; ctx.lineWidth = 8; seg(rotPt([34, -228], bedA), rotPt([294, -238], bedA));
+    ctx.strokeStyle = 'rgba(255,240,200,.35)'; ctx.lineWidth = 2; seg(rotPt([36, -232], bedA), rotPt([294, -242], bedA));
+    tire(118, -64, 64, wa);
+    tire(300, -64, 64, wa);
+    ctx.restore();
+    const lip = rotPt([10, -164], bedA);
+    return {x: ox + lip[0] * sc, y: gy + bob + lip[1] * sc, top: gy + bob + Math.min(...ys, -272) * sc};
   }
   function drawMine(now) {
     const m = mine, t = (now - m.start) / 1000, dt = Math.min(.05, (now - m.last) / 1000); m.last = now;
     if (t > 7.6) { mine = null; return; }
-    const sc = m.sc, gy = H * .64, tx = W / 2 - m.tw * .46;
-    let ox, bob = 0, wa;
+    const sc = m.sc, gy = H * .64, x0 = -m.tw * 1.15, tx = W / 2 - m.tw * .5;
     const ease = x => 1 - Math.pow(1 - x, 3);
-    if (t < 1.5) { const k = ease(t / 1.5); ox = -m.tw * 1.1 + (tx + m.tw * 1.1) * k; bob = Math.sin(t * 22) * 2 * (1 - k); }
-    else { ox = tx; bob = t < 1.9 ? Math.sin((t - 1.5) * 18) * 3 * (1 - (t - 1.5) / .4) : 0; }
-    wa = (ox + m.tw * 1.1) / (52 * sc);
-    const bedA = t < 1.9 ? 0 : t < 2.9 ? ease((t - 1.9) / 1) * .95 : .95 + Math.sin(t * 9) * .015;
+    let ox, bob = 0;
+    if (t < 1.6) { const k = ease(t / 1.6); ox = x0 + (tx - x0) * k; bob = Math.sin(t * 20) * 1.5 * (1 - k); }
+    else { ox = tx; bob = t < 2 ? Math.sin((t - 1.6) * 20) * 2.5 * (1 - (t - 1.6) / .4) : 0; }
+    const wa = (ox - x0) / (64 * sc);
+    const bedA = t < 2 ? 0 : t < 3.1 ? ease((t - 2) / 1.1) * .85 : .85 + Math.sin(t * 9) * .012;
     const al = t > 6.6 ? Math.max(0, 1 - (t - 6.6) / 1) : 1;
     ctx.save(); ctx.globalAlpha = al;
-    // sol
-    ctx.fillStyle = 'rgba(58,49,40,.55)'; ctx.fillRect(0, gy, W, 4);
-    const lip = drawTruck(ox, gy, sc, bedA, wa, bob);
-    // déversement
-    if (t > 2.1 && t < 5.2) for (let i = 0; i < 7; i++) coin(lip.x + (Math.random() - .5) * 30 * sc, lip.y + Math.random() * 20, -(1 + Math.random() * 4), 1 + Math.random() * 3, 10 + Math.random() * 7, false);
-    // tas qui monte par le bas
-    if (t > 2.4) m.level = Math.min(H + 60, m.level + dt * (H + 60) / 3.2);
+    if (!m.gone) {
+      if (t > 1.1 && t < 2.6) {
+        const k = (t - 1.1) / 1.5;
+        for (let i = 0; i < 9; i++) { const r = (20 + i * 6) * sc * (.5 + k); ctx.fillStyle = `rgba(150,130,100,${.22 * (1 - k)})`; ctx.beginPath(); ctx.arc(ox + (60 + i * 38) * sc - k * 40 * sc, gy - (10 + (i % 3) * 14) * sc - k * 30 * sc, r, 0, 7); ctx.fill(); }
+      }
+      const tr = drawTruck(ox, gy, sc, bedA, wa, bob); m.top = tr.top;
+      if (t > 2.3) for (let i = 0; i < 7; i++) coin(tr.x + (Math.random() - .5) * 30 * sc, tr.y + Math.random() * 20, -(1 + Math.random() * 4), 1 + Math.random() * 3, 10 + Math.random() * 7, false);
+    }
+    if (t > 2.5) m.level = Math.min(H + 80, m.level + dt * (H + 80) / 3);
     if (m.level > 0) {
       const surf = x => H - m.level + Math.sin(x * .025 + t * 2) * 10 + Math.sin(x * .061 - t * 3) * 6;
       ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W + 10; x += 10) ctx.lineTo(x, surf(x) + 8); ctx.lineTo(W, H); ctx.closePath();
@@ -384,6 +415,8 @@ const FX = (() => {
         ctx.drawImage(sprite, -p.r, -p.r, p.r * 2, p.r * 2); ctx.restore();
       }
       for (let i = 0; i < 14; i++) { const x = (i * 97.3 + t * 13) % W, tw = Math.max(0, Math.sin(t * 7 + i * 2.1)); star(x, surf(x) + 10 + (i % 4) * 30, 4 + 9 * tw, tw * al); }
+      // le camion n'est retiré qu'une fois entièrement recouvert par l'or
+      if (!m.gone && m.top != null && H - m.level + 20 < m.top) m.gone = true;
     }
     ctx.restore();
   }
@@ -398,13 +431,16 @@ const FX = (() => {
     else { startMine(now); label = {text: txt, x: W / 2, y: H * .26, size: 54, start: now + 2600, dur: 4.2}; }
     if (!raf) raf = requestAnimationFrame(step);
   }
-  return {play};
+  function tap(x, y) { setup(); burst(x, y, 3, 8); if (!raf) raf = requestAnimationFrame(step); }
+  return {play, tap};
 })();
 
 /* ---------- réglages de l'appareil ---------- */
-let SET = Object.assign({name:'', owner:'', repo:'', token:'', keepFilters:false, saleAnim:true, devId:uid(), lastNew:null}, JSON.parse(localStorage.getItem(LS + 'set') || '{}'));
+let SET = Object.assign({name:'', owner:'', repo:'', token:'', keepFilters:false, saleAnim:true, goldFinger:false, devId:uid(), lastNew:null}, JSON.parse(localStorage.getItem(LS + 'set') || '{}'));
 function saveSet() { localStorage.setItem(LS + 'set', JSON.stringify(SET)); }
 saveSet();
+const TRASH_MS = 24 * 3600 * 1000;
+const liveItems = () => Object.values(S.items).filter(i => !i.deletedAt);
 const isRemote = () => !!(SET.owner && SET.repo && SET.token);
 const me = () => SET.name || 'Anonyme';
 
@@ -594,6 +630,7 @@ async function syncOnce() {
     for (const c of res.conf) { S.conflicts = S.conflicts.filter(x => x.id !== c.id); S.conflicts.push(c); }
     S.cfg = fixCfg(res.remote.config); S.items = res.remote.items;
     applyPending();
+    if (purgeExpired()) syncAgain = true;
     if (S.conflicts.length > hadConf) toast('Des différences sont à vérifier (bandeau en haut)');
     // 3. suppression des photos qui ne servent plus
     const used = new Set();
@@ -760,18 +797,23 @@ function groupHTML(its, pre) {
   }
   return h;
 }
+function trashRow(it) {
+  const left = TRASH_MS - (Date.now() - Date.parse(it.deletedAt));
+  const txt = left > 3600000 ? `dans ${Math.ceil(left / 3600000)} h` : `dans ${Math.max(1, Math.ceil(left / 60000))} min`;
+  return `<div class="trow"><div class="rt"><div class="nm">${esc(it.name || '(sans nom)')}</div><div class="sb">Par ${esc(it.deletedBy || '?')} · effacée ${txt}</div></div>
+    <button data-restore="${esc(it.id)}">Restaurer</button><button data-purge="${esc(it.id)}" aria-label="Supprimer définitivement">${ICO.trash}</button></div>`;
+}
 function renderList() {
   const keys = filterKeys(), q = S.q.trim().toLowerCase();
-  let its = Object.values(S.items).filter(it => passFilter(it, keys));
+  let its = liveItems().filter(it => passFilter(it, keys));
   if (q) its = its.filter(it => searchText(it).includes(q));
   const act = activeFilters();
   $('#fBtn').textContent = act ? 'Filtres ●' : 'Filtres'; $('#fBtn').classList.toggle('act', act);
-  if (!its.length) {
-    $('#list').innerHTML = `<p class="empty">${Object.keys(S.items).length ? 'Aucun élément ne correspond.' : 'Inventaire vide.<br>Touchez + pour ajouter un élément.'}</p>`;
-    return;
-  }
+  const trash = Object.values(S.items).filter(i => i.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  let h = '';
+  if (!its.length) h = `<p class="empty">${liveItems().length ? 'Aucun élément ne correspond.' : 'Inventaire vide.<br>Touchez + pour ajouter un élément.'}</p>`;
   const rest = its.filter(i => i.status !== 'vendu'), sold = its.filter(i => i.status === 'vendu');
-  let h = groupHTML(rest, 'f:');
+  h += groupHTML(rest, 'f:');
   if (sold.length) {
     const mode = localStorage.getItem(LS + 'soldSort') === 'cat' ? 'cat' : 'date';
     const tot = sold.reduce((a, i) => a + (Number(i.price) || 0), 0);
@@ -786,6 +828,8 @@ function renderList() {
     }
     h += '</details>';
   }
+  if (trash.length) h += `<details class="fmt trash" data-k="trash" ${S.collapsed.has('trash') ? '' : 'open'}><summary><span>Supprimés</span><b>${trash.length}</b></summary>
+    <div class="cat"><p class="mut small" style="margin:0 4px 6px">Effacés définitivement 24 h après la suppression.</p>${trash.map(trashRow).join('')}</div></details>`;
   $('#list').innerHTML = h; hydrate($('#list'));
 }
 
@@ -793,11 +837,13 @@ function renderList() {
 const sheet = $('#sheet');
 let SA = {}, sheetOpen = false, ignorePop = false, lockWait = null, EDIT = null;
 function showSheet(html, actions) {
+  sheet.classList.remove('checking');
   sheet.innerHTML = html; SA = actions || {}; sheet.hidden = false;
   if (!sheetOpen) { sheetOpen = true; history.pushState({sh:1}, ''); }
   hydrate(sheet);
 }
 function hideSheet() {
+  sheet.classList.remove('checking');
   const sm = $('#saleModal'); if (sm) sm.remove();
   sheet.hidden = true; sheet.innerHTML = ''; SA = {};
   if (lockWait) { clearInterval(lockWait); lockWait = null; }
@@ -846,19 +892,21 @@ function openItem(id) {
 /* ---------- édition ---------- */
 async function startEdit(id) {
   if (!id) { beginForm(null, false); return; }
+  if (!(isRemote() && navigator.onLine)) { beginForm(id, false); return; }
+  // la fiche s'ouvre tout de suite en grisé (lecture seule) pendant la vérification
+  beginForm(id, false, true);
+  const mine = EDIT;
   let locked = false;
-  if (isRemote() && navigator.onLine) {
-    showSheet(`<div class="sh-top"><button class="x" data-a="close">✕</button><h2>Ouverture…</h2></div><div class="sh-body"><p class="mut">Vérification que la fiche est libre…</p></div>`, {close: closeSheet});
-    try {
-      await sync();
-      const r = await writeLock(id, true);
-      if (!r.ok) { showLocked(id, r.lock); return; }
-      locked = true;
-    } catch (e) { if (!isNetErr(e)) toast('Verrou impossible : ' + e.message); }
-    if (!sheetOpen) { if (locked) writeLock(id, false).catch(() => {}); return; }
-  }
-  if (!S.items[id]) { if (locked) writeLock(id, false).catch(() => {}); toast('Cette fiche a été supprimée entre-temps'); closeSheet(); return; }
-  beginForm(id, locked);
+  try {
+    await sync();
+    const r = await writeLock(id, true);
+    if (EDIT !== mine || !sheetOpen) { if (r.ok) writeLock(id, false).catch(() => {}); return; }
+    if (!r.ok) { EDIT = null; showLocked(id, r.lock); return; }
+    locked = true;
+  } catch (e) { if (!isNetErr(e)) toast('Verrou impossible : ' + e.message); }
+  if (EDIT !== mine || !sheetOpen) { if (locked) writeLock(id, false).catch(() => {}); return; }
+  if (!S.items[id] || S.items[id].deletedAt) { EDIT = null; if (locked) writeLock(id, false).catch(() => {}); toast('Cette fiche a été supprimée entre-temps'); closeSheet(); return; }
+  beginForm(id, locked);   // données fraîches, saisie activée
 }
 function showLocked(id, lk) {
   const name = S.items[id]?.name || '';
@@ -880,9 +928,9 @@ function newDraft() {
   return {name:'', format: S.cfg.formats.some(f => f.id === ln.format) ? ln.format : '', cat, sub: catOf(cat)?.subs.some(s => s.id === ln.sub) ? ln.sub : '',
     photos:[], loc: ln.loc || '', cond:'', condNote:'', condPhotos:[], status:'garder', price:'', custom:{}};
 }
-function beginForm(id, locked) {
+function beginForm(id, locked, checking) {
   const base = id ? S.items[id] : null;
-  EDIT = {id: id || uid(), isNew: !id, locked, baseRev: base ? (base.rev || 0) : 0, draft: base ? structuredClone(base) : newDraft(), newPhotos: [], removed: []};
+  EDIT = {id: id || uid(), isNew: !id, locked, baseRev: base ? (base.rev || 0) : 0, draft: base ? structuredClone(base) : newDraft(), newPhotos: [], removed: [], checking: !!checking};
   const d = EDIT.draft; d.photos = d.photos || []; d.condPhotos = d.condPhotos || []; d.custom = d.custom || {};
   if (locked) { const lid = EDIT.id; EDIT.renew = setInterval(() => writeLock(lid, true).catch(() => {}), RENEW_MS); }
   renderForm();
@@ -902,10 +950,10 @@ function fieldInput(f, v) {
 function renderForm() {
   const d = EDIT.draft, c = catOf(d.cat);
   const opt = (arr, sel, empty) => (empty != null ? `<option value="">${empty}</option>` : '') + arr.map(o => `<option value="${esc(o.id)}" ${o.id === sel ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
-  const locs = [...new Set(Object.values(S.items).map(i => i.loc).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const locs = [...new Set(liveItems().map(i => i.loc).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const st = $('.sh-body', sheet)?.scrollTop || 0;
   const h = `<div class="sh-top"><button class="x" data-a="cancel">✕</button><h2>${EDIT.isNew ? 'Nouvel élément' : 'Modifier'}</h2></div><div class="sh-body"><form id="ef" onsubmit="return false">
-  ${!EDIT.isNew && !EDIT.locked && isRemote() ? '<p class="warn small">Hors connexion : fiche non verrouillée. Les différences éventuelles seront proposées à la synchro.</p>' : ''}
+  ${!EDIT.isNew && !EDIT.locked && !EDIT.checking && isRemote() ? '<p class="warn small">Hors connexion : fiche non verrouillée. Les différences éventuelles seront proposées à la synchro.</p>' : ''}
   <label>Nom *<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
   <label>Format<select name="format">${opt(S.cfg.formats, d.format, '— Sans format —')}</select></label>
   <label>Catégorie<select name="cat" data-re>${opt(S.cfg.cats, d.cat)}</select></label>
@@ -921,6 +969,11 @@ function renderForm() {
   </form>${!EDIT.isNew ? '<button class="danger" data-a="del">Supprimer cet élément</button>' : ''}</div>
   <div class="sh-foot"><button data-a="cancel">Annuler</button><button class="pri" data-a="save">Enregistrer</button></div>`;
   showSheet(h, {cancel: cancelEdit, save: saveEdit, del: deleteItem});
+  sheet.classList.toggle('checking', !!EDIT.checking);
+  if (EDIT.checking) {
+    $$('.sh-body input, .sh-body select, .sh-body textarea, .sh-body button, [data-a=save]', sheet).forEach(el => el.disabled = true);
+    $('.sh-top h2', sheet).textContent = 'Vérification…';
+  }
   const b = $('.sh-body', sheet); if (b) b.scrollTop = st;
 }
 function collectForm() {
@@ -970,14 +1023,18 @@ function openSaleModal(prev) {
   document.body.append(m);
   setTimeout(() => { const i = $('#smAmt'); if (i) i.focus(); }, 60);
   $('#smNo').onclick = () => { m.remove(); const s = $('#ef [name=status]', sheet); if (s) s.value = prev; };
-  $('#smOk').onclick = async () => {
+  $('#smOk').onclick = async ev => {
     const v = $('#smAmt').value.replace(',', '.');
     if (v === '' || isNaN(+v) || +v < 0) { toast('Indiquez le montant'); return; }
     const r = $('#smOk').getBoundingClientRect();
+    const o = ev && (ev.clientX || ev.clientY) ? {x: ev.clientX, y: ev.clientY} : {x: r.left + r.width / 2, y: r.top + r.height / 2};
     collectForm(); d.status = 'vendu'; d.price = Number(v); d.soldAt = $('#smDate').value || today();
     m.remove();
-    if (SET.saleAnim !== false) FX.play(d.price, {x: r.left + r.width / 2, y: r.top + r.height / 2});
-    await saveEdit();
+    if (SET.saleAnim !== false) FX.play(d.price, o);
+    sheet.style.pointerEvents = 'none';
+    await new Promise(res => setTimeout(res, 1000));   // la fiche reste 1 s avant de changer d'écran
+    sheet.style.pointerEvents = '';
+    if (EDIT) await saveEdit();
   };
 }
 function endEdit() { const e = EDIT; EDIT = null; if (!e) return; clearInterval(e.renew); if (e.locked) writeLock(e.id, false).catch(() => {}); }
@@ -1014,16 +1071,36 @@ async function saveEdit() {
 }
 async function deleteItem() {
   const it = S.items[EDIT.id]; if (!it) return;
-  if (!confirm(`Supprimer définitivement « ${it.name} » ?`)) return;
-  let base = it.rev || 0;
-  const i = S.pending.findIndex(o => o.t === 'item' && o.id === it.id);
-  if (i >= 0) { base = S.pending[i].baseRev; S.pending.splice(i, 1); }
-  if (base > 0) S.pending.push({t:'del', id:it.id, baseRev:base});
-  for (const p of [...(it.photos || []), ...(it.condPhotos || [])]) S.pending.push({t:'rmphoto', path:`photos/${p}.jpg`}, {t:'rmphoto', path:`photos/${p}_t.jpg`});
-  delete S.items[it.id];
+  if (!confirm(`Supprimer « ${it.name} » ?\nElle restera 24 h dans les fiches supprimées.`)) return;
+  const now = new Date().toISOString(), d = structuredClone(it);
+  d.deletedAt = now; d.deletedBy = me(); d.updatedAt = now; d.updatedBy = me();
+  d.hist = [...(d.hist || []), {by: me(), at: now, what: 'Supprimée'}].slice(-50);
+  queueItem(d, EDIT.baseRev);
   await persist();
-  endEdit(); closeSheet(); render(); toast('Élément supprimé');
+  endEdit(); closeSheet(); render(); toast('Fiche placée dans les supprimés');
   sync();
+}
+async function restoreItem(id) {
+  const it = S.items[id]; if (!it) return;
+  const now = new Date().toISOString(), d = structuredClone(it);
+  delete d.deletedAt; delete d.deletedBy; d.updatedAt = now; d.updatedBy = me();
+  d.hist = [...(d.hist || []), {by: me(), at: now, what: 'Restaurée'}].slice(-50);
+  queueItem(d, it.rev || 0);
+  await persist(); render(); toast('Fiche restaurée'); sync();
+}
+function purgeItem(id) {
+  const it = S.items[id]; if (!it) return;
+  let base = it.rev || 0;
+  const i = S.pending.findIndex(o => o.t === 'item' && o.id === id);
+  if (i >= 0) { base = S.pending[i].baseRev; S.pending.splice(i, 1); }
+  if (base > 0) S.pending.push({t:'del', id, baseRev:base});
+  for (const p of [...(it.photos || []), ...(it.condPhotos || [])]) S.pending.push({t:'rmphoto', path:`photos/${p}.jpg`}, {t:'rmphoto', path:`photos/${p}_t.jpg`});
+  delete S.items[id];
+}
+function purgeExpired() {
+  let n = 0;
+  for (const it of Object.values(S.items)) if (it.deletedAt && Date.now() - Date.parse(it.deletedAt) > TRASH_MS) { purgeItem(it.id); n++; }
+  return n;
 }
 
 /* ---------- différences (hors connexion / modifs simultanées) ---------- */
@@ -1063,7 +1140,7 @@ async function resolveConf(id, mine) {
 /* ---------- statistiques ---------- */
 function renderStats() {
   const keys = filterKeys();
-  let its = Object.values(S.items);
+  let its = liveItems();
   if (S.statsFiltered) its = its.filter(it => passFilter(it, keys));
   const sold = its.filter(i => i.status === 'vendu');
   const total = sold.reduce((s, i) => s + (Number(i.price) || 0), 0);
@@ -1096,7 +1173,7 @@ function renderStats() {
 /* ---------- réglages ---------- */
 function getArr(c, kind) { return kind.startsWith('subs:') ? c.cats.find(x => x.id === kind.slice(5)).subs : c[kind]; }
 function usedBy(kind, id) {
-  const its = Object.values(S.items);
+  const its = liveItems();
   if (kind === 'formats') return its.filter(i => i.format === id).length;
   if (kind === 'conds') return its.filter(i => i.cond === id).length;
   if (kind === 'cats') return its.filter(i => i.cat === id).length;
@@ -1128,6 +1205,7 @@ function renderSettings() {
   h += sec('Affichage', `<label class="chk"><input type="checkbox" data-set="keepFilters" ${SET.keepFilters ? 'checked' : ''}> Garder les filtres à la réouverture de l’appli</label>
     <p class="mut small">Décoché : tous les filtres reviennent cochés à chaque ouverture.</p>
     ${localStorage.getItem(LS + 'egg') ? `<label class="chk"><input type="checkbox" data-set="saleAnim" ${SET.saleAnim !== false ? 'checked' : ''}> Animation lors d’une vente</label>
+    <label class="chk"><input type="checkbox" data-set="goldFinger" ${SET.goldFinger ? 'checked' : ''}> Golden finger (chaque touche fait jaillir 3 pièces)</label>
     <div class="lbl">Essayer l’animation</div><div class="btns">${[5, 30, 100, 300, 800].map(v => `<button data-act="fx" data-v="${v}">${v} €</button>`).join('')}</div>` : ''}`);
   h += sec('Formats <small>(ordre d’affichage de la liste)</small>', listEditor('formats', c.formats));
   h += sec('Catégories', c.cats.map((x, i) => `<div class="card">${`<div class="er"><input data-ren="cats" data-id="${esc(x.id)}" value="${esc(x.name)}" style="font-weight:600">
@@ -1329,7 +1407,11 @@ function bindUI() {
     else if (ds.fg) toggleKeys(S.cfg.cats.filter(c => (c.group || '') === ds.fg).flatMap(catKeys), t.checked);
     saveFilters(); renderFilters(); renderList();
   });
-  $('#list').addEventListener('click', e => { const sb = e.target.closest('[data-sort]'); if (sb) { localStorage.setItem(LS + 'soldSort', sb.dataset.sort); renderList(); return; } const r = e.target.closest('.row'); if (r) openItem(r.dataset.id); });
+  $('#list').addEventListener('click', async e => {
+    const rs = e.target.closest('[data-restore]'); if (rs) { restoreItem(rs.dataset.restore); return; }
+    const pg = e.target.closest('[data-purge]');
+    if (pg) { const it = S.items[pg.dataset.purge]; if (it && confirm(`Supprimer définitivement « ${it.name} » ? C’est irréversible.`)) { purgeItem(it.id); await persist(); render(); toast('Fiche supprimée définitivement'); sync(); } return; }
+    const sb = e.target.closest('[data-sort]'); if (sb) { localStorage.setItem(LS + 'soldSort', sb.dataset.sort); renderList(); return; } const r = e.target.closest('.row'); if (r) openItem(r.dataset.id); });
   $('#list').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.k) { if (d.open) S.collapsed.delete(d.dataset.k); else S.collapsed.add(d.dataset.k); } }, true);
   $('#syncBtn').onclick = () => { if (!isRemote()) { setView('set'); toast('Réglez la synchronisation ici'); return; } if (S.syncState === 'err') toast(S.syncErr, 4000); sync(); };
   $('#banner').addEventListener('click', openConflicts);
@@ -1360,6 +1442,7 @@ async function init() {
     if (st) { S.cfg = st.cfg; S.items = st.items || {}; S.pending = st.pending || []; S.conflicts = st.conflicts || []; }
   } catch (e) { console.warn(e); }
   S.cfg = fixCfg(S.cfg);
+  if (purgeExpired()) persist();
   handleJoin();
   loadFilters();
   bindUI();
@@ -1374,6 +1457,7 @@ async function init() {
   sync();
   checkUpdate(false);
 }
+document.addEventListener('pointerdown', e => { if (SET.goldFinger && localStorage.getItem(LS + 'egg')) FX.tap(e.clientX, e.clientY); }, true);
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, {passive:false});
 init();
