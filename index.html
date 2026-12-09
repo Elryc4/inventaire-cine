@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15120e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Inventaire Ciné</title>
+<style>
+:root{--bg:#15120e;--card:#211c16;--card2:#2a241c;--line:#3b3229;--txt:#f2e9d8;--mut:#a39581;--acc:#e3a83f;--ok:#71b874;--bad:#e0675a;--warn:#e3b13f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+button{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+button:active{opacity:.75}
+.pri{background:var(--acc);color:#1b1408;border-color:var(--acc);font-weight:600}
+.danger{color:var(--bad);border-color:#6a2f28;background:none;width:100%;margin-top:18px}
+input,select,textarea{font:inherit;width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:4px}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--acc);flex:none}
+label{display:block;margin:12px 0;color:var(--mut);font-size:14px}
+.lbl{color:var(--mut);font-size:14px;margin:12px 0 4px}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0;padding:8px 12px 4px}
+legend{color:var(--acc);padding:0 6px;font-weight:600}
+.mut{color:var(--mut)} .small{font-size:13px} .ok{color:var(--ok)} .warn{color:var(--warn)}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+h1{font-size:19px;margin:0}
+h1 span{color:var(--acc)}
+.sync{border-radius:20px;padding:5px 11px;font-size:13px;color:var(--mut);background:none}
+.sync.ok{color:var(--ok)} .sync.err{color:var(--bad);border-color:var(--bad)} .sync.off{color:var(--warn)}
+#banner button{display:block;width:100%;background:#3a2e12;color:var(--warn);border:0;border-radius:0;padding:7px;font-size:14px}
+.tools{display:flex;gap:8px;padding:0 12px 10px}
+.tools input{margin:0}
+.tools button{flex:none}
+.tools button.act{border-color:var(--acc);color:var(--acc)}
+#fPanel{max-height:65vh;overflow:auto;padding:0 14px 12px;border-top:1px solid var(--line)}
+.fhead{display:flex;gap:8px;position:sticky;top:0;background:var(--bg);padding:10px 0}
+.fhead button{flex:1;padding:8px 6px;font-size:14px}
+#fPanel h5{margin:14px 0 4px;color:var(--acc);font-size:13px;text-transform:uppercase;letter-spacing:.6px}
+.fc{display:flex;align-items:center;gap:10px;margin:0;padding:7px 0;color:var(--txt);font-size:15px}
+.fc.l1{padding-left:26px} .fc.l2{padding-left:52px;color:#d8ccb6}
+.fc.grp{font-weight:700}
+main{padding:0 12px}
+.empty{text-align:center;color:var(--mut);margin-top:50px}
+.fmt{margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fmt>summary{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;font-weight:700;font-size:18px;color:var(--acc);list-style:none;cursor:pointer}
+.fmt>summary::-webkit-details-marker{display:none}
+.fmt>summary b{font-size:14px;color:var(--mut);font-weight:500}
+.cat{padding:0 10px 8px}
+.cat h3{font-size:14px;margin:8px 4px 4px;text-transform:uppercase;letter-spacing:.6px}
+.cat h4{font-size:14px;color:var(--mut);margin:10px 4px 2px;font-weight:600}
+small{color:var(--mut);font-weight:400}
+.row{display:flex;gap:10px;padding:8px;border-radius:10px;background:var(--card2);margin:6px 0;align-items:center;cursor:pointer}
+.th{width:58px;height:58px;border-radius:8px;overflow:hidden;background:#0c0a08;flex:none;display:grid;place-items:center;font-size:24px}
+.th img{width:100%;height:100%;object-fit:cover}
+.rt{min-width:0;flex:1}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.sb{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk{font-size:12px;color:var(--warn);font-weight:400}
+.b{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;margin:3px 4px 0 0;background:#3a342b}
+.s-garder{background:#263424;color:#a7d6a3} .s-vendre{background:#43331a;color:#f0c16b} .s-vendu{background:#2b2f3a;color:#aab8d8}
+#fab{position:fixed;right:18px;bottom:calc(80px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;font-size:32px;line-height:1;padding:0;background:var(--acc);color:#1b1408;border:0;box-shadow:0 4px 14px #000a;z-index:15}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:16}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:14px 4px;color:var(--mut)}
+nav button.on{color:var(--acc);font-weight:600}
+#sheet{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.sh-top{display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.sh-top h2{font-size:18px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{padding:6px 12px}
+.sh-body{flex:1;overflow:auto;padding:6px 16px 30px}
+.sh-foot{display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:wrap}
+.sh-foot button{flex:1}
+.sh-foot p{width:100%;margin:0 0 4px}
+.gal{display:flex;gap:8px;overflow-x:auto;padding:10px 0}
+.gal img{height:150px;border-radius:10px;background:#0c0a08;min-width:100px;object-fit:cover}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0}
+dt{color:var(--mut);font-size:14px} dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.hist{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margin-top:16px;padding-top:8px}
+.hist div{margin:4px 0}
+.pe{display:flex;flex-wrap:wrap;gap:8px}
+.pi{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;background:#0c0a08}
+.pi img{width:100%;height:100%;object-fit:cover}
+.pi button{position:absolute;top:3px;right:3px;padding:0;width:26px;height:26px;border-radius:50%;background:#000b;border:0;font-size:13px}
+.padd{width:84px;height:84px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;font-size:30px;color:var(--mut);margin:0;cursor:pointer}
+#viewer{position:fixed;inset:0;z-index:60;background:#000;display:grid;place-items:center}
+#viewer img{max-width:100%;max-height:100%;object-fit:contain}
+#toasts{position:fixed;left:0;right:0;bottom:calc(150px + env(safe-area-inset-bottom));z-index:70;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.toast{background:#f2e9d8;color:#1b1408;padding:9px 16px;border-radius:20px;font-size:14px;box-shadow:0 4px 14px #000a;transition:opacity .4s;max-width:90%;text-align:center}
+.toast.out{opacity:0}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px 12px;margin:14px 0}
+.sec h2{font-size:16px;color:var(--acc);margin:12px 0 6px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.er{display:flex;gap:6px;align-items:center;margin:6px 0}
+.er input,.er select{margin:0}
+.er button{padding:8px 10px;flex:none}
+.card{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:6px 10px 10px;margin:10px 0}
+.subs{padding-left:14px;border-left:2px solid var(--line);margin:6px 0 4px}
+.chk{display:flex;gap:10px;align-items:center;color:var(--txt)}
+.cats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0}
+.cats label{display:flex;gap:6px;align-items:center;margin:2px 0;color:var(--txt)}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{display:block;font-size:22px;color:var(--acc)}
+.kpi span{font-size:13px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:6px 4px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;white-space:nowrap}
+tr.sub td:first-child{padding-left:22px;color:#d8ccb6}
+.conf{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px 12px;margin:12px 0}
+.conf h3{margin:8px 0 2px}
+.conf table td{vertical-align:top;font-size:14px}
+.conf th{text-align:left;font-size:12px;color:var(--mut);font-weight:500;padding:6px 4px}
+.ver{text-align:center;color:var(--mut);font-size:13px;margin:22px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><h1>Inventaire <span>Ciné</span></h1><button id="syncBtn" class="sync"></button></div>
+  <div id="banner" hidden></div>
+  <div id="tools" class="tools"><input id="q" type="search" placeholder="Rechercher…" autocomplete="off"><button id="fBtn">Filtres</button></div>
+  <div id="fPanel" hidden></div>
+</header>
+<main>
+  <section id="v-list"><div id="list"></div></section>
+  <section id="v-stats" hidden></section>
+  <section id="v-set" hidden></section>
+</main>
+<button id="fab" aria-label="Ajouter">+</button>
+<nav id="tabs"><button data-v="list" class="on">Inventaire</button><button data-v="stats">Stats</button><button data-v="set">Réglages</button></nav>
+<div id="sheet" hidden></div>
+<div id="viewer" hidden><img alt=""></div>
+<div id="toasts"></div>
+<script>
+'use strict';
+/* ====== Inventaire Ciné ======
+   Pour publier une nouvelle version : changer APP_VERSION ici, CACHE dans sw.js et version.json (même numéro). */
+const APP_VERSION = '1.0.0';
+const LOCK_MS = 20000, RENEW_MS = 8000, POLL_MS = 20000, UPD_MS = 12 * 3600 * 1000;
+const LS = 'invc_';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 16);
+const STATUSES = [{id:'garder',name:'À garder'},{id:'vendre',name:'À vendre'},{id:'vendu',name:'Vendu'}];
+const FIELD_TYPES = {text:'Texte', long:'Texte long', number:'Nombre', select:'Liste de choix', bool:'Oui / Non'};
+const COND_COLORS = [['#263424','#a7d6a3'],['#3d3218','#f0c16b'],['#43221d','#f09a8c'],['#2b2f3a','#aab8d8'],['#33263a','#d3a8e6'],['#1f3436','#8fd3d6']];
+const fmtDate = d => d ? new Date(d).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'}) : '';
+const euro = n => (Number(n) || 0).toLocaleString('fr-FR', {style:'currency', currency:'EUR'});
+
+function defaultConfig() {
+  return {
+    formats: [['f70','70 mm'],['f35','35 mm'],['f16','16 mm'],['f95','9,5 mm'],['fs8','Super 8'],['f8','8 mm']].map(([id, name]) => ({id, name})),
+    cats: [
+      {id:'bobines', name:'Bobines', group:'', subs:[]},
+      {id:'lanternes', name:'Lanternes', group:'', subs:[{id:'xenon',name:'Xénon'},{id:'charbon',name:'Arc au charbon'},{id:'halogene',name:'Halogène'}]},
+      {id:'projecteurs', name:'Projecteurs', group:'', subs:[]},
+      {id:'films', name:'Films', group:'', subs:[]}
+    ],
+    fields: [
+      {id:'marque', label:'Marque', type:'text', cats:[]},
+      {id:'duree', label:'Durée', type:'text', cats:['films']},
+      {id:'nbbob', label:'Nombre total de bobines', type:'number', cats:['films']},
+      {id:'numbob', label:'N° de la bobine', type:'number', cats:['films']},
+      {id:'notes', label:'Notes', type:'long', cats:[]}
+    ],
+    conds: [{id:'ok',name:'Fonctionnel'},{id:'resto',name:'À restaurer'},{id:'repar',name:'À réparer'},{id:'incomp',name:'Incomplet'}]
+  };
+}
+function fixCfg(c) {
+  const d = defaultConfig();
+  c = c || d;
+  for (const k of ['formats','cats','fields','conds']) if (!Array.isArray(c[k])) c[k] = d[k];
+  c.cats.forEach(x => { if (!Array.isArray(x.subs)) x.subs = []; if (x.group == null) x.group = ''; });
+  c.fields.forEach(f => { if (!Array.isArray(f.cats)) f.cats = []; if (f.type === 'select' && !Array.isArray(f.options)) f.options = []; });
+  return c;
+}
+
+/* ---------- réglages de l'appareil ---------- */
+let SET = Object.assign({name:'', owner:'', repo:'', token:'', keepFilters:false, devId:uid(), lastNew:null}, JSON.parse(localStorage.getItem(LS + 'set') || '{}'));
+function saveSet() { localStorage.setItem(LS + 'set', JSON.stringify(SET)); }
+saveSet();
+const isRemote = () => !!(SET.owner && SET.repo && SET.token);
+const me = () => SET.name || 'Anonyme';
+
+/* ---------- stockage local (IndexedDB) ---------- */
+const idb = {
+  _db: null,
+  open() {
+    if (this._db) return Promise.resolve(this._db);
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('inventaire-cine', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('photos'); };
+      r.onsuccess = () => { this._db = r.result; res(r.result); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  async tx(store, mode, fn) {
+    const d = await this.open();
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode); const rq = fn(t.objectStore(store));
+      t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error);
+    });
+  },
+  get(st, k) { return this.tx(st, 'readonly', s => s.get(k)); },
+  set(st, k, v) { return this.tx(st, 'readwrite', s => s.put(v, k)); },
+  del(st, k) { return this.tx(st, 'readwrite', s => s.delete(k)); },
+  clear(st) { return this.tx(st, 'readwrite', s => s.clear()); }
+};
+
+/* ---------- état ---------- */
+const S = {cfg:null, items:{}, pending:[], conflicts:[], locks:{}, online:navigator.onLine, syncState:'', syncErr:'', newVersion:null, view:'list', collapsed:new Set(), q:'', statsFiltered:false};
+let persistT = null;
+function persist() { clearTimeout(persistT); return idb.set('kv', 'state', {cfg:S.cfg, items:S.items, pending:S.pending, conflicts:S.conflicts}).catch(e => console.warn(e)); }
+
+/* ---------- libellés ---------- */
+const fmtName = id => S.cfg.formats.find(f => f.id === id)?.name || 'Sans format';
+const catOf = id => S.cfg.cats.find(c => c.id === id);
+const catName = id => catOf(id)?.name || 'Sans catégorie';
+const subName = (c, s) => catOf(c)?.subs.find(x => x.id === s)?.name || '';
+const condName = id => S.cfg.conds.find(c => c.id === id)?.name || '';
+const statusName = id => STATUSES.find(s => s.id === id)?.name || 'À garder';
+const fieldsFor = cat => S.cfg.fields.filter(f => !f.cats.length || f.cats.includes(cat));
+function fmtVal(f, v) {
+  if (f.type === 'bool') return v ? 'Oui' : 'Non';
+  if (v === undefined || v === null || v === '') return '—';
+  return String(v);
+}
+function condStyle(id) {
+  const i = S.cfg.conds.findIndex(c => c.id === id);
+  const [bg, fg] = COND_COLORS[(i < 0 ? 3 : i) % COND_COLORS.length];
+  return `background:${bg};color:${fg}`;
+}
+
+/* ---------- GitHub ---------- */
+function b64FromBytes(bytes) { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
+const b64enc = str => b64FromBytes(new TextEncoder().encode(str));
+function b64dec(b) { const bin = atob(b.replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+async function blobToB64(blob) { return b64FromBytes(new Uint8Array(await blob.arrayBuffer())); }
+const isNetErr = e => e && (e.name === 'TypeError' || e.name === 'AbortError' || e.net);
+
+function gh(path, opts = {}) {
+  const url = `https://api.github.com/repos/${encodeURIComponent(SET.owner.trim())}/${encodeURIComponent(SET.repo.trim())}${path ? '/' + path : ''}`;
+  return fetch(url, Object.assign({cache:'no-store'}, opts, {headers: Object.assign({'Authorization':'Bearer ' + SET.token.trim(), 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'}, opts.headers || {})}));
+}
+async function ghErr(r) {
+  let m = '';
+  try { m = (await r.json()).message || ''; } catch {}
+  if (r.status === 401) return new Error('Clé d’accès invalide ou expirée');
+  if (r.status === 403) return new Error(/rate limit/i.test(m) ? 'Trop de requêtes, réessai plus tard' : 'Accès refusé : vérifiez les droits de la clé');
+  if (r.status === 404) return new Error('Dépôt introuvable ou clé sans accès à ce dépôt');
+  return new Error('Erreur GitHub ' + r.status + (m ? ' : ' + m : ''));
+}
+const fileCache = {};
+async function getJsonFile(path) {
+  const c = fileCache[path];
+  const r = await gh('contents/' + path, c ? {headers:{'If-None-Match': c.etag}} : {});
+  if (r.status === 304 && c) return {data: structuredClone(c.data), sha: c.sha};
+  if (r.status === 404) { delete fileCache[path]; return null; }
+  if (!r.ok) throw await ghErr(r);
+  const j = await r.json();
+  let txt;
+  if (j.content) txt = b64dec(j.content);
+  else { const b = await gh('git/blobs/' + j.sha); if (!b.ok) throw await ghErr(b); txt = b64dec((await b.json()).content); }
+  const data = txt.trim() ? JSON.parse(txt) : {};
+  const et = r.headers.get('ETag');
+  if (et) fileCache[path] = {etag: et, data, sha: j.sha};
+  return {data: structuredClone(data), sha: j.sha};
+}
+async function putFile(path, b64, sha, msg) {
+  const body = {message: msg, content: b64}; if (sha) body.sha = sha;
+  const r = await gh('contents/' + path, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  if (r.status === 409 || r.status === 422) { const e = new Error('Conflit d’écriture'); e.conflict = true; throw e; }
+  if (!r.ok) throw await ghErr(r);
+  delete fileCache[path];
+  return (await r.json()).content.sha;
+}
+async function deleteFile(path) {
+  const r = await gh('contents/' + path);
+  if (r.status === 404) return;
+  if (!r.ok) throw await ghErr(r);
+  const j = await r.json();
+  const d = await gh('contents/' + path, {method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message:'Suppression photo', sha:j.sha})});
+  if (!d.ok && ![404, 409, 422].includes(d.status)) throw await ghErr(d);
+}
+
+/* ---------- verrous (20 s, renouvelés tant que la fiche est ouverte) ---------- */
+async function fetchLocks() { const f = await getJsonFile('locks.json'); S.locks = f ? f.data : {}; }
+function lockOf(id) { const L = S.locks[id]; return L && L.dev !== SET.devId && L.until > Date.now() ? L : null; }
+async function writeLock(id, on) {
+  for (let a = 0; a < 5; a++) {
+    const f = await getJsonFile('locks.json');
+    const L = f ? f.data : {}; const now = Date.now();
+    for (const k in L) if (!L[k] || L[k].until < now) delete L[k];
+    if (on) {
+      if (L[id] && L[id].dev !== SET.devId) { S.locks = L; return {ok:false, lock:L[id]}; }
+      L[id] = {by: me(), dev: SET.devId, until: now + LOCK_MS};
+    } else {
+      if (!L[id] || L[id].dev !== SET.devId) return {ok:true};
+      delete L[id];
+    }
+    try { await putFile('locks.json', b64enc(JSON.stringify(L)), f && f.sha, (on ? 'Verrou ' : 'Libération ') + id + ' (' + me() + ')'); S.locks = L; return {ok:true}; }
+    catch (e) { if (!e.conflict) throw e; await new Promise(r => setTimeout(r, 400 + Math.random() * 600)); }
+  }
+  return {ok:false};
+}
+
+/* ---------- synchronisation ---------- */
+let syncP = null, syncAgain = false, syncT = null;
+function syncSoon(ms = 1200) { clearTimeout(syncT); syncT = setTimeout(() => sync(), ms); }
+function sync() {
+  if (!isRemote()) { renderHeader(); return Promise.resolve(); }
+  if (syncP) { syncAgain = true; return syncP; }
+  syncP = (async () => { do { syncAgain = false; await syncOnce(); } while (syncAgain); })().finally(() => { syncP = null; });
+  return syncP;
+}
+function applyPending() {
+  for (const op of S.pending) {
+    if (op.t === 'item') S.items[op.id] = op.data;
+    else if (op.t === 'del') delete S.items[op.id];
+    else if (op.t === 'cfg') S.cfg = fixCfg(op.data);
+  }
+}
+async function syncOnce() {
+  setSync('sync');
+  try {
+    // 1. photos en attente
+    for (const op of S.pending.filter(o => o.t === 'photo')) {
+      const blob = await idb.get('photos', op.path);
+      if (blob) { try { await putFile(op.path, await blobToB64(blob), null, 'Photo (' + me() + ')'); } catch (e) { if (!e.conflict) throw e; } }
+      const i = S.pending.indexOf(op); if (i >= 0) S.pending.splice(i, 1);
+      await persist();
+    }
+    // 2. fichier principal, avec contrôle de version fiche par fiche
+    let res = null;
+    for (let a = 0; a < 6 && !res; a++) {
+      const f = await getJsonFile('db.json');
+      const remote = f ? f.data : {};
+      remote.items = remote.items || {};
+      let changed = !f;
+      if (!remote.config) { remote.config = S.cfg; changed = true; }
+      const ops = S.pending.filter(o => o.t === 'item' || o.t === 'del' || o.t === 'cfg');
+      const conf = [], pushed = {};
+      for (const op of ops) {
+        if (op.t === 'cfg') { remote.config = op.data; changed = true; continue; }
+        const r = remote.items[op.id]; const rrev = r ? (r.rev || 0) : 0;
+        if (op.t === 'item') {
+          if (r && r.rev === op.data.rev && r.updatedAt === op.data.updatedAt) { pushed[op.id] = r.rev; continue; }
+          if (rrev !== op.baseRev) { conf.push({id:op.id, mine:op.data, theirs:r || null}); continue; }
+          remote.items[op.id] = op.data; pushed[op.id] = op.data.rev; changed = true;
+        } else {
+          if (!r) continue;
+          if (rrev !== op.baseRev) { conf.push({id:op.id, mine:null, theirs:r}); continue; }
+          delete remote.items[op.id]; changed = true;
+        }
+      }
+      if (changed) {
+        remote.updatedAt = new Date().toISOString(); remote.updatedBy = me();
+        try { await putFile('db.json', b64enc(JSON.stringify(remote)), f && f.sha, 'Inventaire : modifications de ' + me()); }
+        catch (e) { if (e.conflict) { await new Promise(r => setTimeout(r, 500 + Math.random() * 800)); continue; } throw e; }
+      }
+      res = {remote, ops, conf, pushed};
+    }
+    if (!res) throw new Error('Écritures simultanées, nouvel essai bientôt');
+    S.pending = S.pending.filter(o => !res.ops.includes(o));
+    // modifs faites pendant la synchro : on les recale sur la version qu'on vient d'envoyer
+    for (const op of S.pending) if (op.t === 'item' && res.pushed[op.id] != null) { op.baseRev = res.pushed[op.id]; op.data.rev = op.baseRev + 1; }
+    const hadConf = S.conflicts.length;
+    for (const c of res.conf) { S.conflicts = S.conflicts.filter(x => x.id !== c.id); S.conflicts.push(c); }
+    S.cfg = fixCfg(res.remote.config); S.items = res.remote.items;
+    applyPending();
+    if (S.conflicts.length > hadConf) toast('Des différences sont à vérifier (bandeau en haut)');
+    // 3. suppression des photos qui ne servent plus
+    const used = new Set();
+    const addUsed = it => { if (it) for (const p of [...(it.photos || []), ...(it.condPhotos || [])]) { used.add(`photos/${p}.jpg`); used.add(`photos/${p}_t.jpg`); } };
+    Object.values(S.items).forEach(addUsed); S.conflicts.forEach(c => { addUsed(c.mine); addUsed(c.theirs); });
+    for (const op of S.pending.filter(o => o.t === 'rmphoto')) {
+      if (!used.has(op.path)) { await deleteFile(op.path); idb.del('photos', op.path).catch(() => {}); }
+      const i = S.pending.indexOf(op); if (i >= 0) S.pending.splice(i, 1);
+    }
+    await persist();
+    await fetchLocks().catch(() => {});
+    S.online = true; setSync('ok');
+  } catch (e) {
+    console.warn(e);
+    if (isNetErr(e)) { S.online = false; setSync('off'); } else setSync('err', e.message);
+    await persist();
+  }
+  render();
+}
+function setSync(st, msg) { S.syncState = st; S.syncErr = msg || ''; renderHeader(); }
+const pendingCount = () => S.pending.filter(o => o.t === 'item' || o.t === 'del' || o.t === 'cfg').length;
+
+/* ---------- en-tête ---------- */
+function renderHeader() {
+  const b = $('#syncBtn'), n = pendingCount();
+  b.className = 'sync';
+  if (!isRemote()) b.textContent = 'Local';
+  else if (S.syncState === 'sync') b.textContent = '⟳ Synchro…';
+  else if (S.syncState === 'off') { b.textContent = 'Hors ligne' + (n ? ' · ' + n + ' en attente' : ''); b.classList.add('off'); }
+  else if (S.syncState === 'err') { b.textContent = '⚠ Erreur synchro'; b.classList.add('err'); }
+  else { b.textContent = n ? n + ' en attente' : '● À jour'; b.classList.add(n ? 'off' : 'ok'); }
+  const bn = $('#banner');
+  bn.hidden = !S.conflicts.length;
+  if (S.conflicts.length) bn.innerHTML = `<button id="confBtn">⚠ ${S.conflicts.length} différence${S.conflicts.length > 1 ? 's' : ''} à vérifier — toucher pour comparer</button>`;
+}
+
+/* ---------- photos ---------- */
+const photoURLs = new Map(), inflight = new Map();
+function photoURL(path) {
+  if (photoURLs.has(path)) return Promise.resolve(photoURLs.get(path));
+  if (inflight.has(path)) return inflight.get(path);
+  const p = (async () => {
+    let blob = await idb.get('photos', path);
+    if (!blob) {
+      if (!isRemote()) throw new Error('absente');
+      const r = await gh('contents/' + path, {headers:{Accept:'application/vnd.github.raw+json'}});
+      if (!r.ok) throw new Error('photo ' + r.status);
+      blob = await r.blob(); idb.set('photos', path, blob).catch(() => {});
+    }
+    const u = URL.createObjectURL(blob); photoURLs.set(path, u); return u;
+  })().finally(() => inflight.delete(path));
+  inflight.set(path, p); return p;
+}
+const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); loadImg(e.target); } }, {rootMargin:'300px'});
+function hydrate(root) { $$('img[data-ph]', root).forEach(i => { if (photoURLs.has(i.dataset.ph)) i.src = photoURLs.get(i.dataset.ph); else io.observe(i); }); }
+async function loadImg(img) { try { img.src = await photoURL(img.dataset.ph); } catch { img.alt = '⚠'; } }
+async function resizeImage(file, max, q) {
+  let src;
+  try { src = await createImageBitmap(file, {imageOrientation:'from-image'}); }
+  catch { src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); }
+  const w = src.width, h = src.height, s = Math.min(1, max / Math.max(w, h));
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+  cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+  return new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+}
+async function openViewer(path) {
+  const v = $('#viewer'), img = $('img', v); img.removeAttribute('src'); v.hidden = false;
+  try { img.src = await photoURL(path); } catch { v.hidden = true; toast('Photo indisponible (hors ligne ?)'); }
+}
+
+/* ---------- filtres (on mémorise ce qui est DÉcoché ; une section entièrement décochée = pas de filtre) ---------- */
+const emptyF = () => ({fmt:[], sub:[], cond:[], status:[]});
+let F = emptyF();
+function loadFilters() { if (SET.keepFilters) { try { F = Object.assign(emptyF(), JSON.parse(localStorage.getItem(LS + 'filters') || '{}')); } catch {} } }
+function saveFilters() { if (SET.keepFilters) localStorage.setItem(LS + 'filters', JSON.stringify(F)); }
+const catKeys = c => [...c.subs.map(s => c.id + '/' + s.id), c.id + '/_none'];
+function filterKeys() {
+  return {
+    fmt: [...S.cfg.formats.map(f => f.id), '_none'],
+    sub: S.cfg.cats.flatMap(catKeys),
+    cond: [...S.cfg.conds.map(c => c.id), '_none'],
+    status: STATUSES.map(s => s.id)
+  };
+}
+function passFilter(it, keys) {
+  for (const sec of ['fmt', 'sub', 'cond', 'status']) {
+    const ex = F[sec]; if (!ex.length) continue;
+    if (keys[sec].every(k => ex.includes(k))) continue;
+    let k;
+    if (sec === 'fmt') k = it.format || '_none';
+    else if (sec === 'sub') { const c = catOf(it.cat); k = it.cat + '/' + (c && c.subs.some(s => s.id === it.sub) ? it.sub : '_none'); }
+    else if (sec === 'cond') k = it.cond || '_none';
+    else k = it.status || 'garder';
+    if (ex.includes(k)) return false;
+  }
+  return true;
+}
+const activeFilters = () => { const k = filterKeys(); return ['fmt','sub','cond','status'].some(s => F[s].length && !k[s].every(x => F[s].includes(x))); };
+function renderFilters() {
+  const cb = (sec, key, label, cls = '') => `<label class="fc ${cls}"><input type="checkbox" data-fs="${sec}" data-fk="${esc(key)}" ${F[sec].includes(key) ? '' : 'checked'}> ${esc(label)}</label>`;
+  let h = `<div class="fhead"><button data-fa="all">Tout cocher</button><button data-fa="none">Tout décocher</button><button data-fa="close" class="pri">OK</button></div>`;
+  h += '<h5>Formats</h5>' + S.cfg.formats.map(f => cb('fmt', f.id, f.name)).join('') + cb('fmt', '_none', 'Sans format');
+  h += '<h5>Catégories</h5>';
+  const groups = [...new Set(S.cfg.cats.map(c => c.group || ''))];
+  for (const g of groups) {
+    const cats = S.cfg.cats.filter(c => (c.group || '') === g);
+    const lv = g ? 1 : 0;
+    if (g) h += `<label class="fc grp"><input type="checkbox" data-fg="${esc(g)}"> ${esc(g)}</label>`;
+    for (const c of cats) {
+      h += `<label class="fc ${lv ? 'l1' : ''}" style="font-weight:600"><input type="checkbox" data-fcat="${esc(c.id)}"> ${esc(c.name)}</label>`;
+      if (c.subs.length) {
+        const cls = lv ? 'l2' : 'l1';
+        h += c.subs.map(s => cb('sub', c.id + '/' + s.id, s.name, cls)).join('') + cb('sub', c.id + '/_none', 'Sans sous-catégorie', cls);
+      }
+    }
+  }
+  h += '<h5>État</h5>' + S.cfg.conds.map(c => cb('cond', c.id, c.name)).join('') + cb('cond', '_none', 'Non renseigné');
+  h += '<h5>Statut</h5>' + STATUSES.map(s => cb('status', s.id, s.name)).join('');
+  const p = $('#fPanel'); const st = p.scrollTop; p.innerHTML = h; p.scrollTop = st;
+  const setTri = (el, keys) => { const n = keys.filter(k => F.sub.includes(k)).length; el.checked = n === 0; el.indeterminate = n > 0 && n < keys.length; };
+  $$('[data-fcat]', p).forEach(el => setTri(el, catKeys(catOf(el.dataset.fcat))));
+  $$('[data-fg]', p).forEach(el => setTri(el, S.cfg.cats.filter(c => (c.group || '') === el.dataset.fg).flatMap(catKeys)));
+}
+function toggleKeys(keys, include) { F.sub = include ? F.sub.filter(k => !keys.includes(k)) : [...new Set([...F.sub, ...keys])]; }
+
+/* ---------- liste ---------- */
+function searchText(it) {
+  return [it.name, it.loc, it.condNote, catName(it.cat), subName(it.cat, it.sub), fmtName(it.format), ...Object.values(it.custom || {})].join(' ').toLowerCase();
+}
+function rowHTML(it) {
+  const lk = lockOf(it.id), ph = it.photos && it.photos[0];
+  const path = ph ? `photos/${ph}_t.jpg` : '';
+  const sub = [it.custom?.marque, it.loc].filter(Boolean).join(' · ');
+  return `<div class="row" data-id="${esc(it.id)}"><div class="th">${ph ? `<img data-ph="${path}" ${photoURLs.has(path) ? `src="${photoURLs.get(path)}"` : ''} alt="">` : '🎞'}</div>
+  <div class="rt"><div class="nm">${esc(it.name || '(sans nom)')}${lk ? ` <span class="lk">🔒 ${esc(lk.by)}</span>` : ''}</div>
+  ${sub ? `<div class="sb">${esc(sub)}</div>` : ''}
+  <div>${it.cond ? `<span class="b" style="${condStyle(it.cond)}">${esc(condName(it.cond))}</span>` : ''}<span class="b s-${esc(it.status || 'garder')}">${esc(statusName(it.status))}${it.status === 'vendu' && it.price !== '' && it.price != null ? ' · ' + euro(it.price) : ''}</span></div></div></div>`;
+}
+function renderList() {
+  const keys = filterKeys(), q = S.q.trim().toLowerCase();
+  let its = Object.values(S.items).filter(it => passFilter(it, keys));
+  if (q) its = its.filter(it => searchText(it).includes(q));
+  const act = activeFilters();
+  $('#fBtn').textContent = act ? 'Filtres ●' : 'Filtres'; $('#fBtn').classList.toggle('act', act);
+  if (!its.length) {
+    $('#list').innerHTML = `<p class="empty">${Object.keys(S.items).length ? 'Aucun élément ne correspond.' : 'Inventaire vide.<br>Touchez + pour ajouter un élément.'}</p>`;
+    return;
+  }
+  const byFmt = new Map();
+  for (const it of its) { const k = S.cfg.formats.some(f => f.id === it.format) ? it.format : ''; if (!byFmt.has(k)) byFmt.set(k, []); byFmt.get(k).push(it); }
+  let h = '';
+  for (const fk of [...S.cfg.formats.map(f => f.id), '']) {
+    const arr = byFmt.get(fk); if (!arr) continue;
+    const key = 'f:' + fk;
+    h += `<details class="fmt" data-k="${esc(key)}" ${S.collapsed.has(key) ? '' : 'open'}><summary><span>${esc(fk ? fmtName(fk) : 'Sans format')}</span><b>${arr.length}</b></summary>`;
+    const byCat = new Map();
+    for (const it of arr) { const k = catOf(it.cat) ? it.cat : ''; if (!byCat.has(k)) byCat.set(k, []); byCat.get(k).push(it); }
+    for (const ck of [...S.cfg.cats.map(c => c.id), '']) {
+      const ca = byCat.get(ck); if (!ca) continue;
+      const c = catOf(ck);
+      h += `<div class="cat"><h3>${esc(ck ? c.name : 'Sans catégorie')} <small>${ca.length}</small></h3>`;
+      const bySub = new Map();
+      for (const it of ca) { const k = c && c.subs.some(s => s.id === it.sub) ? it.sub : ''; if (!bySub.has(k)) bySub.set(k, []); bySub.get(k).push(it); }
+      for (const sk of [...(c ? c.subs.map(s => s.id) : []), '']) {
+        const sa = bySub.get(sk); if (!sa) continue;
+        if (sk || bySub.size > 1) h += `<h4>${esc(sk ? subName(ck, sk) : 'Autres')} <small>${sa.length}</small></h4>`;
+        sa.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr', {numeric:true}));
+        h += sa.map(rowHTML).join('');
+      }
+      h += '</div>';
+    }
+    h += '</details>';
+  }
+  $('#list').innerHTML = h; hydrate($('#list'));
+}
+
+/* ---------- feuille (fiche, formulaire…) ---------- */
+const sheet = $('#sheet');
+let SA = {}, sheetOpen = false, ignorePop = false, lockWait = null, EDIT = null;
+function showSheet(html, actions) {
+  sheet.innerHTML = html; SA = actions || {}; sheet.hidden = false;
+  if (!sheetOpen) { sheetOpen = true; history.pushState({sh:1}, ''); }
+  hydrate(sheet);
+}
+function hideSheet() {
+  sheet.hidden = true; sheet.innerHTML = ''; SA = {};
+  if (lockWait) { clearInterval(lockWait); lockWait = null; }
+  if (EDIT) abortEdit();
+}
+function closeSheet() { if (!sheetOpen) return; sheetOpen = false; hideSheet(); ignorePop = true; history.back(); }
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (!$('#viewer').hidden) { $('#viewer').hidden = true; if (sheetOpen) history.pushState({sh:1}, ''); return; }
+  if (sheetOpen) { sheetOpen = false; hideSheet(); }
+});
+
+function itemRows(it) {
+  const rows = [
+    ['Nom', it.name, it.name], ['Format', it.format ? fmtName(it.format) : '—', it.format],
+    ['Catégorie', catName(it.cat), it.cat], ['Sous-catégorie', subName(it.cat, it.sub) || '—', it.sub],
+    ['Photos', (it.photos || []).length + ' photo(s)', (it.photos || []).join()],
+    ['Lieu de stockage', it.loc || '—', it.loc], ['État', condName(it.cond) || '—', it.cond],
+    ['Commentaire état', it.condNote || '—', it.condNote], ['Photos état', (it.condPhotos || []).length + ' photo(s)', (it.condPhotos || []).join()],
+    ['Statut', statusName(it.status), it.status], ['Prix vendu', it.status === 'vendu' ? euro(it.price) : '—', it.status === 'vendu' ? it.price : '']
+  ];
+  for (const f of S.cfg.fields) { const v = it.custom?.[f.id]; rows.push([f.label, fmtVal(f, v), f.type === 'bool' ? !!v : v]); }
+  return rows.map(([l, v, k]) => ({l, v, k: k == null ? '' : String(k)}));
+}
+function diffLabels(a, b) { const A = itemRows(a), B = itemRows(b); return A.filter((r, i) => r.k !== B[i].k).map(r => r.l); }
+
+function openItem(id) {
+  const it = S.items[id]; if (!it) return;
+  const lk = lockOf(id);
+  const kv = (k, v) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`;
+  const gal = arr => arr && arr.length ? `<div class="gal">${arr.map(p => `<img data-ph="photos/${p}_t.jpg" data-full="photos/${p}.jpg" alt="">`).join('')}</div>` : '';
+  let h = `<div class="sh-top"><button class="x" data-a="close">✕</button><h2>${esc(it.name)}</h2></div><div class="sh-body">${gal(it.photos)}<dl>`;
+  h += kv('Format', it.format ? fmtName(it.format) : '—') + kv('Catégorie', catName(it.cat) + (subName(it.cat, it.sub) ? ' › ' + subName(it.cat, it.sub) : ''));
+  h += kv('Lieu', it.loc || '—') + kv('État', condName(it.cond) || '—');
+  if (it.condNote) h += kv('Commentaire', it.condNote);
+  h += '</dl>' + gal(it.condPhotos) + '<dl>';
+  h += kv('Statut', statusName(it.status) + (it.status === 'vendu' ? ' — ' + euro(it.price) : ''));
+  for (const f of fieldsFor(it.cat)) { const v = it.custom?.[f.id]; if (f.type !== 'bool' && (v === undefined || v === null || v === '')) continue; h += kv(f.label, fmtVal(f, v)); }
+  h += '</dl>';
+  const hist = (it.hist || []).slice(-15).reverse();
+  if (hist.length) h += `<div class="hist"><b>Historique</b>${hist.map(x => `<div>${esc(fmtDate(x.at))} — <b>${esc(x.by)}</b> : ${esc(x.what)}</div>`).join('')}</div>`;
+  h += `</div><div class="sh-foot">${lk ? `<p class="warn">🔒 En cours de modification par ${esc(lk.by)}</p>` : ''}<button class="pri" data-a="edit">Modifier</button></div>`;
+  showSheet(h, {close: closeSheet, edit: () => startEdit(id)});
+}
+
+/* ---------- édition ---------- */
+async function startEdit(id) {
+  if (!id) { beginForm(null, false); return; }
+  let locked = false;
+  if (isRemote() && navigator.onLine) {
+    showSheet(`<div class="sh-top"><button class="x" data-a="close">✕</button><h2>Ouverture…</h2></div><div class="sh-body"><p class="mut">Vérification que la fiche est libre…</p></div>`, {close: closeSheet});
+    try {
+      await sync();
+      const r = await writeLock(id, true);
+      if (!r.ok) { showLocked(id, r.lock); return; }
+      locked = true;
+    } catch (e) { if (!isNetErr(e)) toast('Verrou impossible : ' + e.message); }
+    if (!sheetOpen) { if (locked) writeLock(id, false).catch(() => {}); return; }
+  }
+  if (!S.items[id]) { if (locked) writeLock(id, false).catch(() => {}); toast('Cette fiche a été supprimée entre-temps'); closeSheet(); return; }
+  beginForm(id, locked);
+}
+function showLocked(id, lk) {
+  const name = S.items[id]?.name || '';
+  showSheet(`<div class="sh-top"><button class="x" data-a="close">✕</button><h2>${esc(name)}</h2></div><div class="sh-body">
+    <p style="font-size:40px;text-align:center;margin:30px 0 0">🔒</p>
+    <p style="text-align:center">Cette fiche est en cours de modification par <b>${esc(lk ? lk.by : 'un autre utilisateur')}</b>.</p>
+    <p class="mut" style="text-align:center">Elle se libère au plus tard 20 secondes après qu’il a fini. Nouvel essai automatique…</p></div>
+    <div class="sh-foot"><button data-a="close">Fermer</button></div>`, {close: closeSheet});
+  lockWait = setInterval(async () => {
+    try {
+      const r = await writeLock(id, true);
+      if (r.ok && lockWait) { clearInterval(lockWait); lockWait = null; await sync(); if (sheetOpen) beginForm(id, true); else writeLock(id, false).catch(() => {}); }
+    } catch {}
+  }, 5000);
+}
+function newDraft() {
+  const ln = SET.lastNew || {};
+  const cat = catOf(ln.cat) ? ln.cat : (S.cfg.cats[0]?.id || '');
+  return {name:'', format: S.cfg.formats.some(f => f.id === ln.format) ? ln.format : '', cat, sub: catOf(cat)?.subs.some(s => s.id === ln.sub) ? ln.sub : '',
+    photos:[], loc: ln.loc || '', cond:'', condNote:'', condPhotos:[], status:'garder', price:'', custom:{}};
+}
+function beginForm(id, locked) {
+  const base = id ? S.items[id] : null;
+  EDIT = {id: id || uid(), isNew: !id, locked, baseRev: base ? (base.rev || 0) : 0, draft: base ? structuredClone(base) : newDraft(), newPhotos: [], removed: []};
+  const d = EDIT.draft; d.photos = d.photos || []; d.condPhotos = d.condPhotos || []; d.custom = d.custom || {};
+  if (locked) { const lid = EDIT.id; EDIT.renew = setInterval(() => writeLock(lid, true).catch(() => {}), RENEW_MS); }
+  renderForm();
+}
+function photoEditor(key, arr) {
+  return `<div class="pe">${arr.map(p => `<div class="pi"><img data-ph="photos/${p}_t.jpg" data-full="photos/${p}.jpg" alt=""><button type="button" data-rm="${esc(p)}" data-k="${key}">✕</button></div>`).join('')}
+  <label class="padd">＋<input type="file" accept="image/*" multiple hidden data-add="${key}"></label></div>`;
+}
+function fieldInput(f, v) {
+  const n = 'cf_' + f.id, L = esc(f.label);
+  if (f.type === 'long') return `<label>${L}<textarea name="${n}" rows="3">${esc(v)}</textarea></label>`;
+  if (f.type === 'number') return `<label>${L}<input name="${n}" type="number" step="any" inputmode="decimal" value="${esc(v)}"></label>`;
+  if (f.type === 'bool') return `<label class="chk"><input type="checkbox" name="${n}" ${v ? 'checked' : ''}> ${L}</label>`;
+  if (f.type === 'select') return `<label>${L}<select name="${n}"><option value="">—</option>${(f.options || []).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  return `<label>${L}<input name="${n}" value="${esc(v)}"></label>`;
+}
+function renderForm() {
+  const d = EDIT.draft, c = catOf(d.cat);
+  const opt = (arr, sel, empty) => (empty != null ? `<option value="">${empty}</option>` : '') + arr.map(o => `<option value="${esc(o.id)}" ${o.id === sel ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
+  const locs = [...new Set(Object.values(S.items).map(i => i.loc).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const st = $('.sh-body', sheet)?.scrollTop || 0;
+  const h = `<div class="sh-top"><button class="x" data-a="cancel">✕</button><h2>${EDIT.isNew ? 'Nouvel élément' : 'Modifier'}</h2></div><div class="sh-body"><form id="ef" onsubmit="return false">
+  ${!EDIT.isNew && !EDIT.locked && isRemote() ? '<p class="warn small">Hors connexion : fiche non verrouillée. Les différences éventuelles seront proposées à la synchro.</p>' : ''}
+  <label>Nom *<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
+  <label>Format<select name="format">${opt(S.cfg.formats, d.format, '— Sans format —')}</select></label>
+  <label>Catégorie<select name="cat" data-re>${opt(S.cfg.cats, d.cat)}</select></label>
+  ${c && c.subs.length ? `<label>Sous-catégorie<select name="sub">${opt(c.subs, d.sub, '—')}</select></label>` : ''}
+  <div class="lbl">Photos</div>${photoEditor('photos', d.photos)}
+  <label>Lieu de stockage<input name="loc" list="locs" value="${esc(d.loc)}" autocomplete="off"><datalist id="locs">${locs.map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+  <fieldset><legend>État</legend><select name="cond">${opt(S.cfg.conds, d.cond, '— Non renseigné —')}</select>
+  <label>Commentaire<textarea name="condNote" rows="2">${esc(d.condNote)}</textarea></label>
+  <div class="lbl">Photo de l’état (facultatif)</div>${photoEditor('condPhotos', d.condPhotos)}</fieldset>
+  <fieldset><legend>Statut</legend><select name="status" data-re>${opt(STATUSES, d.status)}</select>
+  ${d.status === 'vendu' ? `<label>Prix vendu (€)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(d.price)}"></label>` : ''}</fieldset>
+  ${fieldsFor(d.cat).map(f => fieldInput(f, d.custom[f.id])).join('')}
+  </form>${!EDIT.isNew ? '<button class="danger" data-a="del">Supprimer cet élément</button>' : ''}</div>
+  <div class="sh-foot"><button data-a="cancel">Annuler</button><button class="pri" data-a="save">Enregistrer</button></div>`;
+  showSheet(h, {cancel: cancelEdit, save: saveEdit, del: deleteItem});
+  const b = $('.sh-body', sheet); if (b) b.scrollTop = st;
+}
+function collectForm() {
+  const fm = $('#ef', sheet); if (!fm || !EDIT) return;
+  const d = EDIT.draft, el = fm.elements, val = n => el[n] ? el[n].value : undefined;
+  d.name = val('name') ?? d.name; d.format = val('format') ?? d.format;
+  const oldCat = d.cat; d.cat = val('cat') ?? d.cat;
+  d.sub = d.cat !== oldCat ? '' : (val('sub') ?? '');
+  d.loc = (val('loc') ?? d.loc).trim(); d.cond = val('cond') ?? d.cond; d.condNote = val('condNote') ?? d.condNote;
+  d.status = val('status') ?? d.status;
+  if (el.price) d.price = el.price.value;
+  for (const f of fieldsFor(oldCat)) {
+    const e = el['cf_' + f.id]; if (!e) continue;
+    d.custom[f.id] = f.type === 'bool' ? e.checked : (f.type === 'number' ? (e.value === '' ? '' : Number(e.value)) : e.value);
+  }
+}
+async function addPhotos(input) {
+  const key = input.dataset.add, files = [...input.files]; if (!files.length) return;
+  collectForm(); toast('Préparation des photos…', 1500);
+  for (const file of files) {
+    try {
+      const id = uid();
+      const [full, th] = await Promise.all([resizeImage(file, 1600, 0.82), resizeImage(file, 360, 0.75)]);
+      await idb.set('photos', `photos/${id}.jpg`, full); await idb.set('photos', `photos/${id}_t.jpg`, th);
+      if (!EDIT) return;
+      EDIT.newPhotos.push(id); EDIT.draft[key].push(id);
+    } catch (e) { toast('Photo illisible'); }
+  }
+  if (EDIT) renderForm();
+}
+function removePhoto(btn) {
+  collectForm();
+  const id = btn.dataset.rm, key = btn.dataset.k;
+  EDIT.draft[key] = EDIT.draft[key].filter(p => p !== id);
+  if (EDIT.newPhotos.includes(id)) { EDIT.newPhotos = EDIT.newPhotos.filter(p => p !== id); idb.del('photos', `photos/${id}.jpg`); idb.del('photos', `photos/${id}_t.jpg`); }
+  else EDIT.removed.push(id);
+  renderForm();
+}
+function endEdit() { const e = EDIT; EDIT = null; if (!e) return; clearInterval(e.renew); if (e.locked) writeLock(e.id, false).catch(() => {}); }
+function abortEdit() { if (!EDIT) return; for (const p of EDIT.newPhotos) { idb.del('photos', `photos/${p}.jpg`).catch(() => {}); idb.del('photos', `photos/${p}_t.jpg`).catch(() => {}); } endEdit(); }
+function cancelEdit() { const id = EDIT && !EDIT.isNew ? EDIT.id : null; abortEdit(); if (id && S.items[id]) openItem(id); else closeSheet(); }
+function queueItem(d, baseRev) {
+  const i = S.pending.findIndex(o => (o.t === 'item' || o.t === 'del') && o.id === d.id);
+  if (i >= 0) { baseRev = S.pending[i].baseRev; S.pending.splice(i, 1); }
+  d.rev = baseRev + 1;
+  S.pending.push({t:'item', id:d.id, data:d, baseRev});
+  S.items[d.id] = d;
+}
+async function saveEdit() {
+  collectForm();
+  const d = EDIT.draft;
+  d.name = (d.name || '').trim();
+  if (!d.name) { toast('Le nom est obligatoire'); return; }
+  if (d.status !== 'vendu') d.price = ''; else d.price = d.price === '' || d.price == null ? '' : Number(d.price);
+  const old = EDIT.isNew ? null : S.items[EDIT.id];
+  const changes = old ? diffLabels(old, d) : ['Création'];
+  if (old && !changes.length) { endEdit(); closeSheet(); return; }
+  const now = new Date().toISOString();
+  d.id = EDIT.id; d.updatedAt = now; d.updatedBy = me();
+  if (EDIT.isNew) { d.createdAt = now; d.createdBy = me(); }
+  d.hist = [...(old?.hist || []), {by: me(), at: now, what: changes.join(', ')}].slice(-50);
+  for (const p of EDIT.newPhotos) S.pending.push({t:'photo', path:`photos/${p}.jpg`}, {t:'photo', path:`photos/${p}_t.jpg`});
+  for (const p of EDIT.removed) S.pending.push({t:'rmphoto', path:`photos/${p}.jpg`}, {t:'rmphoto', path:`photos/${p}_t.jpg`});
+  EDIT.newPhotos = [];
+  queueItem(d, EDIT.baseRev);
+  if (EDIT.isNew) { SET.lastNew = {format:d.format, cat:d.cat, sub:d.sub, loc:d.loc}; saveSet(); }
+  await persist();
+  endEdit(); closeSheet(); render(); toast('Enregistré');
+  sync();
+}
+async function deleteItem() {
+  const it = S.items[EDIT.id]; if (!it) return;
+  if (!confirm(`Supprimer définitivement « ${it.name} » ?`)) return;
+  let base = it.rev || 0;
+  const i = S.pending.findIndex(o => o.t === 'item' && o.id === it.id);
+  if (i >= 0) { base = S.pending[i].baseRev; S.pending.splice(i, 1); }
+  if (base > 0) S.pending.push({t:'del', id:it.id, baseRev:base});
+  for (const p of [...(it.photos || []), ...(it.condPhotos || [])]) S.pending.push({t:'rmphoto', path:`photos/${p}.jpg`}, {t:'rmphoto', path:`photos/${p}_t.jpg`});
+  delete S.items[it.id];
+  await persist();
+  endEdit(); closeSheet(); render(); toast('Élément supprimé');
+  sync();
+}
+
+/* ---------- différences (hors connexion / modifs simultanées) ---------- */
+function openConflicts() {
+  if (!S.conflicts.length) { closeSheet(); return; }
+  let h = `<div class="sh-top"><button class="x" data-a="close">✕</button><h2>Différences à vérifier</h2></div><div class="sh-body">
+  <p class="mut small">Ces fiches ont été modifiées ailleurs pendant que vous les changiez (souvent hors connexion). Choisissez la version à garder.</p>`;
+  for (const c of S.conflicts) {
+    const name = (c.mine || c.theirs)?.name || '?';
+    h += `<div class="conf"><h3>${esc(name)}</h3>`;
+    if (c.theirs) h += `<p class="mut small">En ligne : modifiée par ${esc(c.theirs.updatedBy || '?')} le ${esc(fmtDate(c.theirs.updatedAt))}</p>`;
+    if (!c.mine) h += '<p class="warn">Vous avez supprimé cette fiche, mais elle a été modifiée en ligne.</p>';
+    else if (!c.theirs) h += '<p class="warn">Cette fiche a été supprimée en ligne, mais vous l’avez modifiée.</p>';
+    else {
+      const A = itemRows(c.mine), B = itemRows(c.theirs);
+      const rows = A.map((r, i) => r.k !== B[i].k ? `<tr><td><b>${esc(r.l)}</b></td><td>${esc(r.v)}</td><td>${esc(B[i].v)}</td></tr>` : '').join('');
+      h += `<table><tr><th></th><th>Ma version</th><th>En ligne</th></tr>${rows || '<tr><td colspan="3" class="mut">Aucune différence visible</td></tr>'}</table>`;
+    }
+    h += `<div class="btns"><button data-a="mine" data-id="${esc(c.id)}">${c.mine ? 'Garder la mienne' : 'Supprimer quand même'}</button><button data-a="theirs" data-id="${esc(c.id)}" class="pri">${c.theirs ? 'Garder celle en ligne' : 'Accepter la suppression'}</button></div></div>`;
+  }
+  h += '</div>';
+  showSheet(h, {close: closeSheet, mine: b => resolveConf(b.dataset.id, true), theirs: b => resolveConf(b.dataset.id, false)});
+}
+async function resolveConf(id, mine) {
+  const c = S.conflicts.find(x => x.id === id); if (!c) return;
+  S.conflicts = S.conflicts.filter(x => x.id !== id);
+  const tr = c.theirs ? (c.theirs.rev || 0) : 0;
+  if (mine) {
+    if (c.mine) { const d = structuredClone(c.mine); d.rev = tr + 1; d.hist = [...(d.hist || []), {by: me(), at: new Date().toISOString(), what:'Version conservée après comparaison'}].slice(-50); S.pending.push({t:'item', id, data:d, baseRev:tr}); S.items[id] = d; }
+    else if (c.theirs) { S.pending.push({t:'del', id, baseRev:tr}); delete S.items[id]; }
+  } else {
+    if (c.theirs) S.items[id] = c.theirs; else delete S.items[id];
+  }
+  await persist(); renderHeader(); render(); openConflicts(); sync();
+}
+
+/* ---------- statistiques ---------- */
+function renderStats() {
+  const keys = filterKeys();
+  let its = Object.values(S.items);
+  if (S.statsFiltered) its = its.filter(it => passFilter(it, keys));
+  const sold = its.filter(i => i.status === 'vendu');
+  const total = sold.reduce((s, i) => s + (Number(i.price) || 0), 0);
+  const cnt = fn => its.filter(fn).length;
+  const tr = (l, n, cls = '') => `<tr class="${cls}"><td>${esc(l)}</td><td class="n">${n}</td></tr>`;
+  let h = `<label class="chk" style="margin-top:14px"><input type="checkbox" id="statsF" ${S.statsFiltered ? 'checked' : ''}> Appliquer les filtres de la liste</label>`;
+  h += `<div class="kpi"><div><b>${its.length}</b><span>éléments</span></div><div><b>${euro(total)}</b><span>total des ventes</span></div>
+  <div><b>${cnt(i => i.status === 'vendre')}</b><span>à vendre</span></div><div><b>${sold.length}</b><span>vendus</span></div></div>`;
+  h += `<div class="sec"><h2>Ventes par catégorie</h2><table>`;
+  for (const c of [...S.cfg.cats, {id:null, name:'Sans catégorie'}]) {
+    const s = sold.filter(i => c.id ? i.cat === c.id : !catOf(i.cat)); if (!s.length && !c.id) continue;
+    h += `<tr><td>${esc(c.name)} <small>(${s.length} vendu${s.length > 1 ? 's' : ''})</small></td><td class="n">${euro(s.reduce((a, i) => a + (Number(i.price) || 0), 0))}</td></tr>`;
+  }
+  h += `<tr><td><b>Total</b></td><td class="n"><b>${euro(total)}</b></td></tr></table></div>`;
+  h += `<div class="sec"><h2>Par format</h2><table>` + S.cfg.formats.map(f => tr(f.name, cnt(i => i.format === f.id))).join('') + tr('Sans format', cnt(i => !S.cfg.formats.some(f => f.id === i.format))) + '</table></div>';
+  h += `<div class="sec"><h2>Par catégorie et sous-catégorie</h2><table>`;
+  for (const c of S.cfg.cats) {
+    h += `<tr><td><b>${esc(c.name)}</b>${c.group ? ` <small>${esc(c.group)}</small>` : ''}</td><td class="n"><b>${cnt(i => i.cat === c.id)}</b></td></tr>`;
+    if (c.subs.length) { h += c.subs.map(s => tr(s.name, cnt(i => i.cat === c.id && i.sub === s.id), 'sub')).join(''); h += tr('Sans sous-catégorie', cnt(i => i.cat === c.id && !c.subs.some(s => s.id === i.sub)), 'sub'); }
+  }
+  const nc = cnt(i => !catOf(i.cat)); if (nc) h += tr('Sans catégorie', nc);
+  h += '</table></div>';
+  const groups = [...new Set(S.cfg.cats.map(c => c.group).filter(Boolean))];
+  if (groups.length) h += `<div class="sec"><h2>Par groupe</h2><table>` + groups.map(g => tr(g, cnt(i => catOf(i.cat)?.group === g))).join('') + '</table></div>';
+  h += `<div class="sec"><h2>Par état</h2><table>` + S.cfg.conds.map(c => tr(c.name, cnt(i => i.cond === c.id))).join('') + tr('Non renseigné', cnt(i => !condName(i.cond))) + '</table></div>';
+  h += `<div class="sec"><h2>Par statut</h2><table>` + STATUSES.map(s => tr(s.name, cnt(i => (i.status || 'garder') === s.id))).join('') + '</table></div>';
+  $('#v-stats').innerHTML = h;
+}
+
+/* ---------- réglages ---------- */
+function getArr(c, kind) { return kind.startsWith('subs:') ? c.cats.find(x => x.id === kind.slice(5)).subs : c[kind]; }
+function usedBy(kind, id) {
+  const its = Object.values(S.items);
+  if (kind === 'formats') return its.filter(i => i.format === id).length;
+  if (kind === 'conds') return its.filter(i => i.cond === id).length;
+  if (kind === 'cats') return its.filter(i => i.cat === id).length;
+  if (kind.startsWith('subs:')) return its.filter(i => i.cat === kind.slice(5) && i.sub === id).length;
+  return 0;
+}
+function cfgChange(fn, rerender = true) {
+  const c = structuredClone(S.cfg); fn(c); S.cfg = fixCfg(c);
+  S.pending = S.pending.filter(o => o.t !== 'cfg'); S.pending.push({t:'cfg', data:S.cfg});
+  persist(); renderHeader(); if (rerender) renderSettings(); syncSoon(2000);
+}
+function listEditor(kind, arr, nameKey = 'name') {
+  return arr.map((x, i) => `<div class="er"><input data-ren="${esc(kind)}" data-id="${esc(x.id)}" value="${esc(x[nameKey])}">
+    <button data-act="up" data-k="${esc(kind)}" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="${esc(kind)}" data-i="${i}" ${i < arr.length - 1 ? '' : 'disabled'}>▼</button>
+    <button data-act="rm" data-k="${esc(kind)}" data-id="${esc(x.id)}">🗑</button></div>`).join('') +
+    `<div class="er"><input data-addin="${esc(kind)}" placeholder="Ajouter…"><button data-act="add" data-k="${esc(kind)}">＋</button></div>`;
+}
+function renderSettings() {
+  const c = S.cfg;
+  const sec = (t, b) => `<div class="sec"><h2>${t}</h2>${b}</div>`;
+  let h = '';
+  h += sec('Utilisateur', `<label>Votre nom (signe vos modifications)<input data-set="name" value="${esc(SET.name)}"></label>`);
+  h += sec('Synchronisation', `<p class="small ${isRemote() ? (S.syncState === 'err' ? 'warn' : 'ok') : 'mut'}">${isRemote() ? `Dépôt <b>${esc(SET.owner)}/${esc(SET.repo)}</b>${S.syncState === 'err' ? ' — ' + esc(S.syncErr) : ''}` : 'Non configurée : les données restent sur cet appareil.'}</p>
+    <label>Compte GitHub (propriétaire du dépôt)<input data-set="owner" value="${esc(SET.owner)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Nom du dépôt de données<input data-set="repo" value="${esc(SET.repo)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Clé d’accès<input data-set="token" type="password" value="${esc(SET.token)}" autocomplete="off"></label>
+    <div class="btns"><button data-act="test">Tester la connexion</button><button data-act="syncnow">Synchroniser</button></div>
+    ${isRemote() ? `<button data-act="invite" style="width:100%">Partager le lien d’invitation</button><p class="mut small">Ce lien contient la clé d’accès : envoyez-le seulement aux personnes de confiance.</p>` : ''}`);
+  h += sec('Affichage', `<label class="chk"><input type="checkbox" data-set="keepFilters" ${SET.keepFilters ? 'checked' : ''}> Garder les filtres à la réouverture de l’appli</label>
+    <p class="mut small">Décoché : tous les filtres reviennent cochés à chaque ouverture.</p>`);
+  h += sec('Formats <small>(ordre d’affichage de la liste)</small>', listEditor('formats', c.formats));
+  h += sec('Catégories', c.cats.map((x, i) => `<div class="card">${`<div class="er"><input data-ren="cats" data-id="${esc(x.id)}" value="${esc(x.name)}" style="font-weight:600">
+      <button data-act="up" data-k="cats" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="cats" data-i="${i}" ${i < c.cats.length - 1 ? '' : 'disabled'}>▼</button><button data-act="rm" data-k="cats" data-id="${esc(x.id)}">🗑</button></div>`}
+      <label>Groupe (facultatif)<input data-grp="${esc(x.id)}" value="${esc(x.group)}" placeholder="ex. Éclairage"></label>
+      <div class="lbl">Sous-catégories</div><div class="subs">${listEditor('subs:' + x.id, x.subs)}</div></div>`).join('') +
+    `<div class="er"><input data-addin="cats" placeholder="Nouvelle catégorie…"><button data-act="add" data-k="cats">＋</button></div>`);
+  h += sec('Champs supplémentaires', `<p class="mut small">Aucune catégorie cochée = le champ apparaît partout.</p>` + c.fields.map((f, i) => `<div class="card">
+      <div class="er"><input data-ren="fields" data-id="${esc(f.id)}" value="${esc(f.label)}" style="font-weight:600">
+      <button data-act="up" data-k="fields" data-i="${i}" ${i ? '' : 'disabled'}>▲</button><button data-act="down" data-k="fields" data-i="${i}" ${i < c.fields.length - 1 ? '' : 'disabled'}>▼</button><button data-act="rm" data-k="fields" data-id="${esc(f.id)}">🗑</button></div>
+      <label>Type<select data-ftype="${esc(f.id)}">${Object.entries(FIELD_TYPES).map(([k, v]) => `<option value="${k}" ${k === f.type ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      ${f.type === 'select' ? `<label>Choix (séparés par des virgules)<input data-fopt="${esc(f.id)}" value="${esc((f.options || []).join(', '))}"></label>` : ''}
+      <div class="cats">${c.cats.map(x => `<label><input type="checkbox" data-fcatf="${esc(f.id)}" data-cid="${esc(x.id)}" ${f.cats.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></div>`).join('') +
+    `<div class="card"><div class="lbl">Nouveau champ</div><input id="nfLabel" placeholder="Nom du champ"><select id="nfType">${Object.entries(FIELD_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <div class="cats">${c.cats.map(x => `<label><input type="checkbox" class="nfCat" value="${esc(x.id)}"> ${esc(x.name)}</label>`).join('')}</div>
+      <button data-act="addfield" class="pri" style="width:100%">Ajouter le champ</button></div>`);
+  h += sec('États', listEditor('conds', c.conds));
+  h += sec('Sauvegarde', `<div class="btns"><button data-act="export">Exporter (fichier)</button><label class="padd" style="width:auto;height:auto;padding:9px 14px;font-size:16px;border-style:solid;border-width:1px;color:var(--txt)">Importer<input type="file" id="importFile" accept=".json,application/json" hidden></label></div>
+    <p class="mut small">L’export contient la liste et les réglages, sans les photos. L’import ajoute ou met à jour les fiches du fichier.</p>`);
+  const last = +localStorage.getItem(LS + 'lastUpd') || 0;
+  h += sec('Mise à jour', `<p class="mut small">Vérification automatique au plus une fois toutes les 12 heures. Dernière : ${last ? esc(fmtDate(last)) : 'jamais'}.</p>
+    ${S.newVersion ? `<p class="ok">Nouvelle version ${esc(S.newVersion)} disponible.</p><button data-act="install" class="pri" style="width:100%;margin-bottom:8px">Installer</button>` : ''}
+    <button data-act="checkupd" style="width:100%">Rechercher une mise à jour</button>`);
+  h += sec('Cet appareil', `<button data-act="wipe" class="danger" style="margin-top:6px">Effacer les données de cet appareil</button><p class="mut small">Les données en ligne ne sont pas touchées.</p>`);
+  h += `<p class="ver">Inventaire Ciné — version ${APP_VERSION}</p>`;
+  $('#v-set').innerHTML = h;
+}
+function bindSettings() {
+  const root = $('#v-set');
+  root.addEventListener('change', async e => {
+    const t = e.target, ds = t.dataset;
+    if (ds.set) {
+      const k = ds.set;
+      SET[k] = t.type === 'checkbox' ? t.checked : t.value.trim();
+      saveSet();
+      if (k === 'keepFilters') { if (SET.keepFilters) saveFilters(); else localStorage.removeItem(LS + 'filters'); }
+      if (['owner', 'repo', 'token'].includes(k)) { for (const p in fileCache) delete fileCache[p]; if (isRemote()) sync(); else renderHeader(); }
+    } else if (ds.ren) {
+      const v = t.value.trim(); if (!v) { renderSettings(); return; }
+      cfgChange(c => { const x = getArr(c, ds.ren).find(y => y.id === ds.id); if (x) x[ds.ren === 'fields' ? 'label' : 'name'] = v; }, false);
+    } else if (ds.grp) cfgChange(c => { c.cats.find(x => x.id === ds.grp).group = t.value.trim(); }, false);
+    else if (ds.ftype) cfgChange(c => { const f = c.fields.find(x => x.id === ds.ftype); f.type = t.value; if (f.type === 'select' && !f.options) f.options = []; });
+    else if (ds.fopt) cfgChange(c => { c.fields.find(x => x.id === ds.fopt).options = t.value.split(',').map(s => s.trim()).filter(Boolean); }, false);
+    else if (ds.fcatf) cfgChange(c => { const f = c.fields.find(x => x.id === ds.fcatf); f.cats = t.checked ? [...new Set([...f.cats, ds.cid])] : f.cats.filter(x => x !== ds.cid); }, false);
+    else if (t.id === 'importFile') importFile(t);
+  });
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const a = b.dataset.act, k = b.dataset.k;
+    if (a === 'up' || a === 'down') cfgChange(c => { const arr = getArr(c, k), i = +b.dataset.i, j = a === 'up' ? i - 1 : i + 1; [arr[i], arr[j]] = [arr[j], arr[i]]; });
+    else if (a === 'rm') {
+      const n = usedBy(k, b.dataset.id);
+      if (n) { toast(`Impossible : ${n} élément${n > 1 ? 's' : ''} l’utilise${n > 1 ? 'nt' : ''}. Changez-les d’abord.`, 3500); return; }
+      if (k === 'fields' && !confirm('Supprimer ce champ ? Les valeurs déjà saisies ne seront plus affichées.')) return;
+      cfgChange(c => { if (k.startsWith('subs:')) { const cat = c.cats.find(x => x.id === k.slice(5)); cat.subs = cat.subs.filter(x => x.id !== b.dataset.id); } else c[k] = c[k].filter(x => x.id !== b.dataset.id); });
+    } else if (a === 'add') {
+      const inp = $(`[data-addin="${CSS.escape(k)}"]`, root), v = inp.value.trim(); if (!v) return;
+      cfgChange(c => { const arr = getArr(c, k); arr.push(k === 'cats' ? {id:uid(), name:v, group:'', subs:[]} : {id:uid(), name:v}); });
+    } else if (a === 'addfield') {
+      const l = $('#nfLabel').value.trim(); if (!l) { toast('Donnez un nom au champ'); return; }
+      const type = $('#nfType').value, cats = $$('.nfCat:checked', root).map(x => x.value);
+      cfgChange(c => { c.fields.push({id:uid(), label:l, type, cats, options: type === 'select' ? [] : undefined}); });
+      toast('Champ ajouté');
+    } else if (a === 'test') testConn();
+    else if (a === 'syncnow') { if (!isRemote()) { toast('Renseignez d’abord le compte, le dépôt et la clé'); return; } await sync(); toast(S.syncState === 'ok' ? 'Synchronisé' : (S.syncErr || 'Hors ligne')); }
+    else if (a === 'invite') shareInvite();
+    else if (a === 'export') exportData();
+    else if (a === 'checkupd') checkUpdate(true);
+    else if (a === 'install') installUpdate();
+    else if (a === 'wipe') {
+      if (!confirm('Effacer toutes les données de cet appareil (fiches, réglages, clé) ?' + (pendingCount() ? '\nAttention : des modifications ne sont pas encore envoyées.' : ''))) return;
+      await idb.clear('kv'); await idb.clear('photos'); localStorage.clear(); location.reload();
+    }
+  });
+}
+async function testConn() {
+  if (!isRemote()) { toast('Renseignez le compte, le dépôt et la clé'); return; }
+  try {
+    const r = await gh('');
+    if (!r.ok) throw await ghErr(r);
+    const j = await r.json();
+    toast(j.private ? 'Connexion OK ✓ (dépôt privé)' : 'Connexion OK ✓ — attention, ce dépôt est public', 3500);
+    sync();
+  } catch (e) { toast(isNetErr(e) ? 'Pas de connexion internet' : e.message, 4000); }
+}
+function inviteLink() {
+  const data = b64enc(JSON.stringify({o:SET.owner, r:SET.repo, t:SET.token}));
+  return location.origin + location.pathname + '#join=' + encodeURIComponent(data);
+}
+async function shareInvite() {
+  const url = inviteLink();
+  try {
+    if (navigator.share) { await navigator.share({title:'Inventaire Ciné', text:'Lien pour rejoindre l’inventaire :', url}); return; }
+    await navigator.clipboard.writeText(url); toast('Lien copié');
+  } catch (e) { if (e.name !== 'AbortError') prompt('Copiez ce lien :', url); }
+}
+function handleJoin() {
+  const m = location.hash.match(/join=([^&]+)/); if (!m) return;
+  try {
+    const j = JSON.parse(b64dec(decodeURIComponent(m[1])));
+    if (j.o && j.r && j.t) { SET.owner = j.o; SET.repo = j.r; SET.token = j.t; saveSet(); setTimeout(() => toast('Inventaire partagé connecté ✓'), 600); }
+  } catch { toast('Lien d’invitation invalide'); }
+  history.replaceState(null, '', location.pathname);
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify({app:'inventaire-cine', version:APP_VERSION, exportedAt:new Date().toISOString(), config:S.cfg, items:S.items}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'inventaire-cine-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.append(a); a.click(); a.remove();
+}
+async function importFile(input) {
+  const f = input.files[0]; input.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (!j.items || !j.config) throw new Error();
+    const n = Object.keys(j.items).length;
+    if (!confirm(`Importer ${n} fiche(s) et les réglages de ce fichier ?`)) return;
+    cfgChange(c => { Object.assign(c, fixCfg(j.config)); }, false);
+    for (const it of Object.values(j.items)) { const d = structuredClone(it); queueItem(d, S.items[d.id] ? (S.items[d.id].rev || 0) : 0); }
+    await persist(); render(); toast('Import terminé'); sync();
+  } catch { toast('Fichier invalide'); }
+}
+
+/* ---------- mises à jour de l'appli ---------- */
+const cmpVer = (a, b) => { const A = String(a).split('.').map(Number), B = String(b).split('.').map(Number); for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (A[i] || 0) - (B[i] || 0); if (d) return d; } return 0; };
+async function checkUpdate(manual) {
+  const last = +localStorage.getItem(LS + 'lastUpd') || 0;
+  if (!manual && Date.now() - last < UPD_MS) return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
+    const j = await r.json();
+    localStorage.setItem(LS + 'lastUpd', Date.now());
+    S.newVersion = cmpVer(j.version, APP_VERSION) > 0 ? j.version : null;
+    if (S.newVersion) toast('Nouvelle version ' + S.newVersion + ' disponible (Réglages)', 3500);
+    else if (manual) toast('Vous avez la dernière version (' + APP_VERSION + ')');
+  } catch { if (manual) toast('Vérification impossible (hors ligne ?)'); }
+  if (S.view === 'set') renderSettings();
+}
+async function installUpdate() {
+  toast('Installation…');
+  localStorage.setItem(LS + 'justUpdated', S.newVersion);
+  try {
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    await Promise.all(['./', 'index.html', 'sw.js', 'manifest.json'].map(u => fetch(u, {cache:'reload'}).catch(() => {})));
+  } catch {}
+  location.reload();
+}
+
+/* ---------- divers ---------- */
+function toast(msg, ms = 2600) {
+  const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; $('#toasts').append(d);
+  setTimeout(() => d.classList.add('out'), ms); setTimeout(() => d.remove(), ms + 450);
+}
+function showWelcome() {
+  showSheet(`<div class="sh-top"><h2>Bienvenue</h2></div><div class="sh-body">
+    <p>Inventaire de matériel de cinéma : bobines, lanternes, projecteurs et films.</p>
+    ${isRemote() ? `<p class="ok">✓ Connecté à l’inventaire partagé (${esc(SET.owner)}/${esc(SET.repo)})</p>` : `<p class="mut small">La synchronisation entre appareils se règle dans l’onglet Réglages, ou en ouvrant le lien d’invitation reçu.</p>`}
+    <label>Votre prénom ou surnom<input id="wName" autocomplete="off"></label>
+    <p class="mut small">Il signe chacune de vos modifications.</p></div>
+    <div class="sh-foot"><button class="pri" data-a="go">Commencer</button></div>`,
+    {go: () => { const n = $('#wName').value.trim(); if (!n) { toast('Indiquez un nom'); return; } SET.name = n; saveSet(); closeSheet(); sync(); }});
+}
+function setView(v) {
+  S.view = v;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#v-list').hidden = v !== 'list'; $('#v-stats').hidden = v !== 'stats'; $('#v-set').hidden = v !== 'set';
+  $('#tools').hidden = v !== 'list'; $('#fab').hidden = v !== 'list';
+  if (v !== 'list') $('#fPanel').hidden = true;
+  window.scrollTo(0, 0); render();
+}
+function render() {
+  renderHeader();
+  if (S.view === 'list') renderList();
+  else if (S.view === 'stats') renderStats();
+  else if (S.view === 'set' && !$('#v-set').contains(document.activeElement)) renderSettings();
+}
+function bindUI() {
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); });
+  $('#fab').onclick = () => startEdit(null);
+  $('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); });
+  $('#fBtn').onclick = () => { const p = $('#fPanel'); p.hidden = !p.hidden; if (!p.hidden) renderFilters(); };
+  $('#fPanel').addEventListener('click', e => {
+    const b = e.target.closest('[data-fa]'); if (!b) return;
+    if (b.dataset.fa === 'close') { $('#fPanel').hidden = true; return; }
+    if (b.dataset.fa === 'all') F = emptyF(); else F = filterKeys();
+    saveFilters(); renderFilters(); renderList();
+  });
+  $('#fPanel').addEventListener('change', e => {
+    const t = e.target, ds = t.dataset;
+    if (ds.fs) { F[ds.fs] = t.checked ? F[ds.fs].filter(k => k !== ds.fk) : [...F[ds.fs], ds.fk]; }
+    else if (ds.fcat) toggleKeys(catKeys(catOf(ds.fcat)), t.checked);
+    else if (ds.fg) toggleKeys(S.cfg.cats.filter(c => (c.group || '') === ds.fg).flatMap(catKeys), t.checked);
+    saveFilters(); renderFilters(); renderList();
+  });
+  $('#list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) openItem(r.dataset.id); });
+  $('#list').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.k) { if (d.open) S.collapsed.delete(d.dataset.k); else S.collapsed.add(d.dataset.k); } }, true);
+  $('#syncBtn').onclick = () => { if (!isRemote()) { setView('set'); toast('Réglez la synchronisation ici'); return; } if (S.syncState === 'err') toast(S.syncErr, 4000); sync(); };
+  $('#banner').addEventListener('click', openConflicts);
+  $('#v-stats').addEventListener('change', e => { if (e.target.id === 'statsF') { S.statsFiltered = e.target.checked; renderStats(); } });
+  sheet.addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]'); if (rm && EDIT) { removePhoto(rm); return; }
+    const im = e.target.closest('img[data-full]'); if (im) { openViewer(im.dataset.full); return; }
+    const b = e.target.closest('[data-a]'); if (b && SA[b.dataset.a]) SA[b.dataset.a](b);
+  });
+  sheet.addEventListener('change', e => {
+    if (!EDIT) return;
+    if (e.target.dataset.add) addPhotos(e.target);
+    else if (e.target.hasAttribute('data-re')) { collectForm(); renderForm(); }
+  });
+  $('#viewer').onclick = () => { $('#viewer').hidden = true; };
+  bindSettings();
+  window.addEventListener('online', () => { S.online = true; sync(); });
+  window.addEventListener('offline', () => { S.online = false; setSync('off'); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!EDIT) sync(); checkUpdate(false); } });
+  window.addEventListener('pagehide', () => { if (EDIT && EDIT.locked) writeLock(EDIT.id, false).catch(() => {}); });
+  setInterval(() => { if (document.visibilityState === 'visible' && isRemote() && !EDIT && !lockWait) sync(); }, POLL_MS);
+}
+
+async function init() {
+  try {
+    const st = await idb.get('kv', 'state');
+    if (st) { S.cfg = st.cfg; S.items = st.items || {}; S.pending = st.pending || []; S.conflicts = st.conflicts || []; }
+  } catch (e) { console.warn(e); }
+  S.cfg = fixCfg(S.cfg);
+  handleJoin();
+  loadFilters();
+  bindUI();
+  setView('list');
+  const ju = localStorage.getItem(LS + 'justUpdated');
+  if (ju) {
+    localStorage.removeItem(LS + 'justUpdated');
+    setTimeout(() => toast(cmpVer(APP_VERSION, ju) >= 0 ? `Version ${APP_VERSION} installée ✓` : 'La mise à jour n’est pas encore prête en ligne, réessayez dans quelques minutes.', 4000), 500);
+  }
+  if (!SET.name) showWelcome();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  sync();
+  checkUpdate(false);
+}
+init();
+</script>
+</body>
+</html>
